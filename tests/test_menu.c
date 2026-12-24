@@ -1,0 +1,64 @@
+#include <assert.h>
+#include <stdio.h>
+
+#include "menu.h"
+
+int main(void)
+{
+    app_t app = { .screen = SCREEN_HOME };
+
+    /* Nothing pressed: no redraw. Left/right do nothing on the home menu. */
+    assert(!menu_handle(&app, ACTION_NONE));
+    assert(!menu_handle(&app, ACTION_LEFT));
+
+    /* Selection wraps both ways. */
+    assert(menu_handle(&app, ACTION_UP) && app.selected == HOME_ITEM_COUNT - 1);
+    assert(menu_handle(&app, ACTION_DOWN) && app.selected == 0);
+
+    /* Every item opens its screen, and BACK returns to the same item. */
+    for (uint8_t i = 0; i < HOME_ITEM_COUNT; i++) {
+        app.screen = SCREEN_HOME;
+        app.selected = i;
+        assert(menu_handle(&app, ACTION_SELECT) && app.screen == home_items[i].target);
+        if (app.screen != SCREEN_QUIT)
+            assert(menu_handle(&app, ACTION_BACK) && app.screen == SCREEN_HOME && app.selected == i);
+    }
+
+    /* Settings: left = blue, right = red, select toggles; no redraw when unchanged. */
+    app = (app_t){ .screen = SCREEN_SETTINGS, .selected = 1 };
+    assert(!menu_handle(&app, ACTION_LEFT));
+    assert(menu_handle(&app, ACTION_RIGHT) && app.alliance == ALLIANCE_RED);
+    assert(!menu_handle(&app, ACTION_RIGHT));
+    assert(menu_handle(&app, ACTION_SELECT) && app.alliance == ALLIANCE_BLUE);
+
+    /* Info screens ignore everything but BACK. */
+    app.screen = SCREEN_ABOUT;
+    assert(!menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_ABOUT);
+
+    /* The field opens fully zoomed out and only it reacts to zoom. */
+    assert(!menu_handle(&app, ACTION_ZOOM));
+    app = (app_t){ .screen = SCREEN_HOME, .view = { 0, 0, 2 } };
+    assert(menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_GAME && app.view.zoom == 0);
+    assert(menu_handle(&app, ACTION_ZOOM) && app.view.zoom == 1);
+
+    /* Enter starts the match, does nothing during it, and starts a new one at the end. */
+    assert(app.sim.match.phase == MATCH_READY);
+    assert(menu_handle(&app, ACTION_SELECT) && app.sim.match.phase == MATCH_AUTO);
+    assert(!menu_handle(&app, ACTION_SELECT));
+    app.sim.match.phase = MATCH_DONE;
+    app.sim.match.score[0] = 5;
+    assert(menu_handle(&app, ACTION_SELECT) && app.sim.match.phase == MATCH_AUTO && app.sim.match.score[0] == 0);
+
+    /* Enter (which can be a ghost press) and 2nd (turn) do nothing during a match. */
+    assert(!menu_handle(&app, ACTION_SELECT) && !menu_handle(&app, ACTION_SECOND));
+    app = (app_t){ .screen = SCREEN_HOME, .alliance = ALLIANCE_RED };
+    assert(menu_handle(&app, ACTION_SECOND) && app.screen == SCREEN_GAME);
+    assert(app.sim.robot.alliance == ALLIANCE_RED);
+
+    /* BACK on the home menu exits. */
+    app.screen = SCREEN_HOME;
+    assert(menu_handle(&app, ACTION_BACK) && app.screen == SCREEN_QUIT);
+
+    puts("menu tests passed");
+    return 0;
+}

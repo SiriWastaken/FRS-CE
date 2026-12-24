@@ -1,0 +1,60 @@
+#ifndef SIM_H
+#define SIM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "collide.h"
+#include "field.h"
+#include "fuel.h"
+#include "match.h"
+#include "trig.h"
+
+/* The robot, its physics and the rules that tie them to the fuel and the match. No calculator headers and no drawing.
+   Positions are field units times 256, speeds are the same per step. */
+
+#define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
+#define SIM_SOLIDS FUEL_SOLIDS
+#define SIM_CAPACITY 115 /* fuel the robot can hold */
+
+#define ROBOT_HALF FIELD_UNITS(17) /* 34 in square with bumpers: a 27 in frame plus 3.5 in a side */
+
+typedef struct {
+    int x, y;
+    int vx, vy;
+    angle_t heading;
+    int spin; /* angle per step */
+    alliance_t alliance;
+    uint8_t fuel;     /* held */
+    uint8_t shot_wait;   /* counts down to the next shot, in 1/SIM_STEPS_PER_SECOND of a fuel */
+    uint8_t intake_room; /* fuel it can take in now, in the same unit */
+} robot_t;
+
+typedef struct {
+    robot_t robot;
+    box_t solids[SIM_SOLIDS];
+    uint8_t chute[2]; /* fuel in each outpost */
+    uint8_t tick;
+    match_t match;
+    fuel_t fuel;
+} sim_t;
+
+/* Swerve command: x, y and turn are -1, 0 or 1. Field-relative; +turn is counter-clockwise. */
+typedef struct {
+    int x, y, turn;
+    bool shoot; /* fire the turret: at the hub from the alliance zone, a pass from anywhere else */
+} drive_t;
+
+/* Stages the field and puts the robot at its start. */
+void sim_reset(sim_t *sim, alliance_t alliance);
+
+/* Starts the match from the staged field. */
+void sim_start(sim_t *sim);
+
+/* Advances one step. Returns true if there is something new to draw. */
+bool sim_step(sim_t *sim, const drive_t *drive);
+
+/* Runs only the match clock for one step, to keep real time when drawing is slow. */
+void sim_skip(sim_t *sim);
+
+#endif

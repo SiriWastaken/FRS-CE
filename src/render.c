@@ -1,0 +1,142 @@
+#include "render.h"
+
+#include <graphx.h>
+
+#include "draw.h"
+#include "render_field.h"
+
+#define VERSION "v0.5"
+#define MARGIN 14
+
+/* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
+static void draw_logo(int x, int y)
+{
+    /* F */
+    fill(C_INK, x, y, 18, 4);
+    fill(C_INK, x, y, 5, 16);
+    fill(C_INK, x, y + 7, 15, 4);
+    /* R */
+    x += 20;
+    fill(C_INK, x, y, 17, 4);
+    fill(C_INK, x, y, 4, 16);
+    fill(C_INK, x + 14, y, 4, 10);
+    gfx_FillTriangle(x + 8, y + 9, x + 13, y + 9, x + 17, y + 15);
+    gfx_FillTriangle(x + 8, y + 9, x + 12, y + 15, x + 17, y + 15);
+    gfx_SetColor(C_RED);
+    gfx_FillTriangle(x + 5, y + 4, x + 5, y + 12, x + 12, y + 8);
+    /* S */
+    x += 20;
+    fill(C_INK, x, y, 18, 4);
+    fill(C_INK, x, y, 5, 10);
+    fill(C_INK, x, y + 6, 18, 4);
+    fill(C_INK, x + 13, y + 6, 5, 10);
+    fill(C_INK, x, y + 12, 18, 4);
+}
+
+static void draw_header(void)
+{
+    gfx_FillScreen(C_BG);
+    draw_logo(MARGIN, 10);
+    text(VERSION, 278, 15, C_MUTED, 1, 1);
+}
+
+/* Top-down robot on the gold-ringed disc. */
+static void draw_robot(int cx, int cy, alliance_t alliance)
+{
+    gfx_SetColor(C_GOLD);
+    gfx_FillCircle(cx, cy, 44);
+    gfx_SetColor(C_DISC);
+    gfx_FillCircle(cx, cy, 42);
+
+    fill(alliance == ALLIANCE_RED ? C_RED : C_BLUE, cx - 27, cy - 27, 54, 54); /* bumpers */
+    fill(C_BG, cx - 20, cy - 20, 40, 40);                                     /* frame */
+    fill(C_METAL, cx - 17, cy - 17, 34, 4);                                   /* intake roller */
+    for (int x = cx - 17; x <= cx + 14; x += 10)
+        fill(C_LINE, x, cy - 10, 3, 27);                                      /* hopper floor */
+    gfx_SetColor(C_METAL);
+    gfx_FillCircle(cx, cy + 5, 9);                                            /* turret */
+    fill(C_INK, cx - 2, cy - 8, 5, 13);                                       /* shooter */
+}
+
+static void draw_home(const app_t *app)
+{
+    draw_header();
+    text("2026 season", MARGIN, 40, C_METAL, 1, 1);
+    text("REBUILT", MARGIN, 52, C_INK, 4, 6);
+
+    for (uint8_t i = 0; i < HOME_ITEM_COUNT; i++) {
+        int y = 110 + i * 27;
+        bool selected = i == app->selected;
+        if (selected) {
+            fill(C_SURFACE, MARGIN, y, 194, 26);
+            fill(C_GREEN, MARGIN, y, 3, 26);
+        }
+        text(home_items[i].label, MARGIN + 10, y + 3, selected ? C_INK : C_MUTED, 2, 3);
+    }
+    draw_robot(262, 164, app->alliance);
+    draw_footer("Up/Down: Move   Enter: Select   Clear: Exit");
+}
+
+static void toggle_option(const char *label, int x, int y, bool on, uint8_t color)
+{
+    if (on)
+        fill(color, x, y, 44, 20);
+    text_centered(label, x + 22, y + 6, on ? C_INK : C_MUTED, 1, 1);
+}
+
+static void draw_settings(const app_t *app)
+{
+    draw_header();
+    text_centered("SETTINGS", GFX_LCD_WIDTH / 2, 44, C_INK, 3, 4);
+    text("Robot", MARGIN, 92, C_METAL, 1, 1);
+    panel(MARGIN, 104, GFX_LCD_WIDTH - 2 * MARGIN, 36);
+    text("Alliance", MARGIN + 10, 118, C_INK, 1, 1);
+    panel(204, 110, 94, 24);
+    toggle_option("Blue", 206, 112, app->alliance == ALLIANCE_BLUE, C_BLUE);
+    toggle_option("Red", 252, 112, app->alliance == ALLIANCE_RED, C_RED);
+    draw_footer("Left/Right: Change   Clear: Back");
+}
+
+static void draw_about(void)
+{
+    static const char *const lines[] = {
+        "FRS-CE " VERSION " for the TI-84 Plus CE",
+        "A native, offline take on the FRS",
+        "Simulator (frsim.com) for the 2026",
+        "FRC game, REBUILT.",
+        "Unofficial. Built with the CE C",
+        "toolchain.",
+    };
+
+    draw_header();
+    text_centered("ABOUT", GFX_LCD_WIDTH / 2, 44, C_INK, 3, 4);
+    panel(MARGIN, 90, GFX_LCD_WIDTH - 2 * MARGIN, 116);
+    for (uint8_t i = 0; i < sizeof lines / sizeof *lines; i++)
+        text(lines[i], MARGIN + 10, 102 + i * 16, i ? C_METAL : C_INK, 1, 1);
+    draw_footer("Clear: Back");
+}
+
+void render_begin(void)
+{
+    gfx_Begin();
+    draw_set_palette();
+    render_field_begin();
+    gfx_SetDrawBuffer();
+}
+
+void render_end(void)
+{
+    gfx_End();
+}
+
+void render_app(const app_t *app)
+{
+    switch (app->screen) {
+    case SCREEN_HOME:     draw_home(app); break;
+    case SCREEN_GAME:     render_field(&app->view, &app->sim, app->fps); break;
+    case SCREEN_SETTINGS: draw_settings(app); break;
+    case SCREEN_ABOUT:    draw_about(); break;
+    case SCREEN_QUIT:     return;
+    }
+    gfx_SwapDraw();
+}

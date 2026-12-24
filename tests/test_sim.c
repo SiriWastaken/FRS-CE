@@ -1,0 +1,363 @@
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "sim.h"
+
+static const drive_t idle;
+
+/* An endless teleop period with no fuel, for testing the robot alone. */
+static void begin(sim_t *sim, alliance_t alliance)
+{
+    *sim = (sim_t){ 0 };
+    sim_reset(sim, alliance);
+    sim->match.phase = MATCH_END_GAME;
+    sim->match.steps_left = 65535;
+    sim->fuel.ground_count = 0;
+    sim->chute[0] = sim->chute[1] = 0;
+    sim->robot.fuel = 0;
+}
+
+static void run(sim_t *sim, drive_t drive, int steps)
+{
+    while (steps--)
+        sim_step(sim, &drive);
+}
+
+/* Moves the robot, in inches, and clears its motion. */
+static robot_t *place(sim_t *sim, double x, double y, double degrees)
+{
+    robot_t *r = &sim->robot;
+    r->x = (int)(x * 8) << 8;
+    r->y = (int)(y * 8) << 8;
+    r->heading = (angle_t)(int)(degrees * 65536 / 360);
+    r->vx = r->vy = r->spin = 0;
+    return r;
+}
+
+static double inches(int position) { return position / 2048.0; }
+static double speed(const robot_t *r) { return hypot(r->vx, r->vy) / 2048 * SIM_STEPS_PER_SECOND; }
+
+static box_t box(const robot_t *r)
+{
+    return (box_t){ r->x >> 8, r->y >> 8, ROBOT_HALF, ROBOT_HALF, trig_cos(r->heading), trig_sin(r->heading) };
+}
+
+/* Fails if the robot is outside the field or inside a structure. */
+static void check_apart(const sim_t *sim)
+{
+    contact_t hit;
+    box_t a = box(&sim->robot);
+    int extent = (ROBOT_HALF * (abs(a.c) + abs(a.s))) >> 8;
+    assert(a.x >= extent && a.x <= FIELD_LENGTH - extent && a.y >= extent && a.y <= FIELD_WIDTH - extent);
+    for (int j = 0; j < SIM_SOLIDS; j++)
+        assert(!boxes_collide(&a, &sim->solids[j], &hit) || hit.depth <= FIELD_UNITS(3));
+}
+
+static void test_trig(void)
+{
+    for (int a = 0; a < 65536; a += 37) {
+        assert(fabs(trig_sin(a) - 256 * sin(a * M_PI / 32768)) < 1.6);
+        assert(fabs(trig_cos(a) - 256 * cos(a * M_PI / 32768)) < 1.6);
+    }
+}
+
+static void test_start(void)
+{
+    static sim_t sim;
+    for (int side = 0; side < 2; side++) {
+        begin(&sim, side);
+        assert((int)sim.robot.alliance == side);
+        check_apart(&sim);
+        /* G303: bumpers overlap the robot starting line. */
+        double x = inches(sim.robot.x), front = (side ? 651.22 - x : x) + 17;
+        assert(front > 156.6 && front < 159.91);
+        assert(!sim_step(&sim, &idle)); /* nothing moves by itself */
+    }
+}
+
+static void test_drive(void)
+{
+    static sim_t sim;
+    begin(&sim, ALLIANCE_BLUE);
+    robot_t *r = place(&sim, 250, 60, 30);
+
+    run(&sim, (drive_t){ .x = 1 }, 10); /* 26 ft/s2 */
+    assert(fabs(speed(r) - 312 * 10 / 32.0) < 2);
+    run(&sim, (drive_t){ .x = 1 }, 15);
+    assert(fabs(speed(r) - 169.2) < 1 && r->vy == 0); /* 14.1 ft/s */
+    assert(r->heading == (angle_t)(30 * 65536 / 360)); /* swerve: heading is independent */
+    run(&sim, idle, 20);
+    assert(speed(r) == 0);
+
+    r = place(&sim, 250, 60, 0);
+    run(&sim, (drive_t){ .x = 1, .y = 1 }, 20);
+    assert(fabs(speed(r) - 169.2) < 3);
+
+    r = place(&sim, 325, 60, 0);
+    run(&sim, (drive_t){ .turn = 1 }, 12);
+    assert(r->spin > 0 && r->heading > 0 && r->heading < 0x8000 && speed(r) == 0);
+}
+
+static void test_obstacles(void)
+{
+    static sim_t sim;
+    begin(&sim, ALLIANCE_BLUE);
+
+    robot_t *r = place(&sim, 300, 60, 0); /* guardrail */
+    run(&sim, (drive_t){ .y = -1 }, 60);
+    assert(fabs(inches(r->y) - 17) < 0.3 && r->vy == 0);
+
+    r = place(&sim, 120, 158.8, 0); /* hub */
+    run(&sim, (drive_t){ .x = 1 }, 60);
+    assert(fabs(inches(r->x) - (158.6 - 17)) < 0.3);
+
+    r = place(&sim, 90, 147.47, 0); /* tower */
+    run(&sim, (drive_t){ .x = -1 }, 40);
+    assert(fabs(inches(r->x) - (43.5 + 17)) < 0.3);
+
+    r = place(&sim, 100, 25, 0); /* under the trench arm */
+    run(&sim, (drive_t){ .x = 1 }, 50);
+    assert(inches(r->x) > 230);
+
+    for (int side = 0; side < 2; side++) { /* over a bump of either colour, slower */
+        r = place(&sim, side ? 651.22 - 120 : 120, side ? 317.69 - 98.8 : 98.8, 0);
+        int slowest = 1 << 20;
+        for (int i = 0; i < 60; i++) {
+            run(&sim, (drive_t){ .x = side ? -1 : 1 }, 1);
+            double x = side ? 651.22 - inches(r->x) : inches(r->x);
+            if (x > 185 && x < 200 && abs(r->vx) < slowest)
+                slowest = abs(r->vx);
+        }
+        assert(slowest / 2048.0 * SIM_STEPS_PER_SECOND < 108);
+    }
+}
+
+/* The solver must hold up against anything the keys can do. */
+static void test_random_driving(void)
+{
+    static sim_t sim;
+    begin(&sim, ALLIANCE_BLUE);
+    drive_t drive = idle;
+    for (int i = 0; i < 300000; i++) {
+        if (rand() % 25 == 0)
+            drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, false };
+        sim.match.steps_left = 65535;
+        sim_step(&sim, &drive);
+        check_apart(&sim);
+    }
+}
+
+static int count_fuel(const sim_t *sim)
+{
+    int total = sim->fuel.ground_count + sim->fuel.moving_count;
+    for (int a = 0; a < 2; a++)
+        total += sim->chute[a] + sim->fuel.hub_queue[a];
+    return total + sim->robot.fuel;
+}
+
+static void test_clock(void)
+{
+    /* Table 6-2 timer values and table 6-3 hub status, with blue ahead after AUTO. */
+    static const struct { int phase, start, blue, red; } expected[] = {
+        { MATCH_AUTO, 20, 1, 1 }, { MATCH_PAUSE, 0, 1, 1 }, { MATCH_TRANSITION, 140, 1, 1 },
+        { MATCH_SHIFT_1, 130, 0, 1 }, { MATCH_SHIFT_2, 105, 1, 0 }, { MATCH_SHIFT_3, 80, 0, 1 },
+        { MATCH_SHIFT_4, 55, 1, 0 }, { MATCH_END_GAME, 30, 1, 1 }, { MATCH_SETTLE, 0, 1, 1 },
+    };
+    match_t match;
+    int steps = 0;
+    match_start(&match);
+    match_add_fuel(&match, ALLIANCE_BLUE);
+    for (int i = 0; i < 9; i++) {
+        assert(match.phase == expected[i].phase && match_seconds(&match) == expected[i].start);
+        assert(match_hub_active(&match, ALLIANCE_BLUE) == expected[i].blue);
+        assert(match_hub_active(&match, ALLIANCE_RED) == expected[i].red);
+        if (match.phase == MATCH_SHIFT_1) {
+            /* An inactive hub counts for 3 more seconds, then not at all. */
+            match_t late = match;
+            match_add_fuel(&late, ALLIANCE_BLUE);
+            assert(late.score[ALLIANCE_BLUE] == 2);
+            for (int j = 0; j < 3 * MATCH_STEPS_PER_SECOND; j++)
+                match_step(&late, 0);
+            match_add_fuel(&late, ALLIANCE_BLUE);
+            match_add_fuel(&late, ALLIANCE_RED);
+            assert(late.score[ALLIANCE_BLUE] == 2 && late.score[ALLIANCE_RED] == 1);
+        }
+        int phase = match.phase;
+        while (match.phase == phase) {
+            match_step(&match, 0);
+            steps++;
+        }
+    }
+    assert(match.phase == MATCH_DONE && steps == (20 + 3 + 140 + 3) * MATCH_STEPS_PER_SECOND);
+
+    for (int coin = 0; coin < 2; coin++) { /* AUTO tie */
+        match_start(&match);
+        while (match.phase != MATCH_SHIFT_1)
+            match_step(&match, coin);
+        assert(match.first_inactive == coin);
+    }
+}
+
+static void test_intake(void)
+{
+    static sim_t sim;
+    for (int backwards = 0; backwards < 2; backwards++) {
+        begin(&sim, ALLIANCE_BLUE);
+        fuel_reset(&sim.fuel);
+        int staged = sim.fuel.ground_count;
+        robot_t *r = place(&sim, 250, 110, backwards ? 180 : 0);
+        run(&sim, (drive_t){ .x = 1 }, 34);
+        assert(backwards ? r->fuel == 0 : r->fuel > 35 && r->fuel <= 34 * 50 / 32 + 2); /* front only, 50 a second */
+        assert(sim.fuel.ground_count == staged - r->fuel);
+        /* Whatever was not taken has been pushed out of the robot. */
+        box_t b = box(r);
+        for (int i = 0; i < sim.fuel.ground_count; i++)
+            assert(abs(sim.fuel.ground[i].x - b.x) > ROBOT_HALF || abs(sim.fuel.ground[i].y - b.y) > ROBOT_HALF);
+    }
+
+    begin(&sim, ALLIANCE_BLUE); /* stops at capacity */
+    fuel_reset(&sim.fuel);
+    robot_t *r = place(&sim, 250, 110, 0);
+    r->fuel = 110;
+    run(&sim, (drive_t){ .x = 1 }, 34);
+    assert(r->fuel == 115);
+
+    for (int side = 0; side < 2; side++) { /* the outpost feeds its own alliance only */
+        for (int own = 0; own < 2; own++) {
+            begin(&sim, side);
+            sim.chute[0] = sim.chute[1] = 24;
+            bool red_end = side == own;
+            r = red_end ? place(&sim, 651.22 - 17, 317.69 - 26, 0) : place(&sim, 17, 26, 180);
+            run(&sim, idle, 200);
+            assert(r->fuel == (red_end == (side == ALLIANCE_RED) ? 24 : 0));
+        }
+    }
+}
+
+static void test_shoot(void)
+{
+    static sim_t sim;
+    static const double spots[][2] = { { 90, 60 }, { 141, 98.8 }, { 30, 30 }, { 120, 290 }, { 175, 25 } };
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < 5; i++) {
+            begin(&sim, side);
+            double x = spots[i][0], y = spots[i][1];
+            robot_t *r = place(&sim, side ? 651.22 - x : x, side ? 317.69 - y : y, 77);
+            r->fuel = 60;
+            run(&sim, (drive_t){ .shoot = true }, 4 * SIM_STEPS_PER_SECOND);
+            assert(abs(60 - r->fuel - 4 * 14) <= 1); /* 14 a second */
+            assert(r->heading == (angle_t)(77 * 65536 / 360)); /* the turret aims, not the robot */
+            run(&sim, (drive_t){ .shoot = true }, 400);
+            assert(r->fuel == 0 && sim.match.score[side] == 60 && sim.match.score[!side] == 0);
+            assert(count_fuel(&sim) == 60); /* and it all came back out */
+        }
+    }
+
+    /* Shooting on the move: about 90% go in, with the robot really moving. */
+    begin(&sim, ALLIANCE_BLUE);
+    robot_t *r = place(&sim, 100, 60, 0);
+    for (int i = 0; i < 4000; i++) {
+        r->fuel = 100;
+        sim.match.steps_left = 65535;
+        sim.fuel.ground_count = 0;
+        run(&sim, (drive_t){ .y = i / 40 % 2 ? -1 : 1, .shoot = true }, 1);
+    }
+    int shots = 4000 * 14 / 32;
+    printf("  on the move: %d of %d scored\n", sim.match.score[0], shots);
+    assert(sim.match.score[0] > shots * 0.87 && sim.match.score[0] < shots * 0.94);
+}
+
+/* From anywhere in the neutral zone, passes land in the robot's own alliance zone. */
+static void test_pass(void)
+{
+    static sim_t sim;
+    for (int side = 0; side < 2; side++) {
+        for (int x = 225; x <= 425; x += 40) {
+            begin(&sim, side);
+            robot_t *r = place(&sim, side ? 651.22 - x : x, 60, 0);
+            r->fuel = 28;
+            run(&sim, (drive_t){ .x = side ? 1 : -1, .shoot = true }, 1); /* also while moving */
+            run(&sim, (drive_t){ .shoot = true }, 200);
+            assert(r->fuel == 0 && sim.match.score[0] + sim.match.score[1] == 0 && sim.fuel.ground_count == 28);
+            for (int i = 0; i < 28; i++)
+                assert((side ? FIELD_LENGTH - sim.fuel.ground[i].x : sim.fuel.ground[i].x) < 158.6 * 8);
+        }
+    }
+}
+
+/* G407: no pass may drop into the robot's own hub, even from straight across the field. */
+static void test_far_pass(void)
+{
+    static sim_t sim;
+    for (int x = 200; x < 634; x += 6) {
+        begin(&sim, ALLIANCE_BLUE);
+        robot_t *r = place(&sim, x, 158.8, 180);
+        r->fuel = 40;
+        run(&sim, (drive_t){ .shoot = true }, 300);
+        assert(sim.match.score[ALLIANCE_BLUE] == 0);
+    }
+}
+
+/* The player drives in AUTO and TELEOP. The robot is disabled between them and after the buzzer. */
+static void test_enabled(void)
+{
+    static sim_t sim;
+    const drive_t held = { .x = 1, .shoot = true };
+    for (int phase = MATCH_AUTO; phase <= MATCH_SETTLE; phase++) {
+        bool enabled = phase != MATCH_PAUSE && phase != MATCH_SETTLE;
+        begin(&sim, ALLIANCE_BLUE);
+        robot_t *r = place(&sim, 100, 60, 0);
+        r->fuel = 8;
+        sim.match.phase = phase;
+        sim.match.steps_left = 3 * MATCH_STEPS_PER_SECOND;
+        int x = r->x;
+        run(&sim, held, 20);
+        assert((r->x != x) == enabled && (r->fuel != 8) == enabled);
+    }
+
+    /* Skipped steps still run the clock. */
+    sim_reset(&sim, ALLIANCE_BLUE);
+    sim_start(&sim);
+    for (int i = 0; i < 20 * MATCH_STEPS_PER_SECOND; i++)
+        i % 3 ? sim_skip(&sim) : (void)sim_step(&sim, &idle);
+    assert(sim.match.phase == MATCH_PAUSE);
+}
+
+/* Whole matches with a random driver: no fuel appears or disappears. */
+static void test_match(void)
+{
+    static sim_t sim;
+    for (int game = 0; game < 12; game++) {
+        sim_reset(&sim, game % 2);
+        assert(count_fuel(&sim) == FUEL_TOTAL && !sim_step(&sim, &idle));
+        sim_start(&sim);
+        drive_t drive = idle;
+        while (sim.match.phase != MATCH_DONE) {
+            if (rand() % 20 == 0)
+                drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, rand() % 3 == 0 };
+            sim_step(&sim, &drive);
+            assert(count_fuel(&sim) == FUEL_TOTAL && sim.robot.fuel <= SIM_CAPACITY);
+            check_apart(&sim);
+        }
+    }
+}
+
+int main(void)
+{
+    test_clock();
+    test_intake();
+    test_shoot();
+    test_pass();
+    test_far_pass();
+    test_enabled();
+    test_match();
+    test_trig();
+    test_start();
+    test_drive();
+    test_obstacles();
+    test_random_driving();
+    puts("sim tests passed");
+    return 0;
+}
