@@ -49,4 +49,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "9496", "LYNK", "Matterhorn",
       .speed = 144, .accel = 29, .push = 130, .fire_rate = 20, .intake_rate = 30, .capacity = 80, .moving_hits = 5,
       .pass_range = 30, .turret = false, .length = 36, .width = 31, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "9785", "Alectrona", "Lickitung",
+      .speed = 161, .accel = 34, .push = 109, .fire_rate = 18, .intake_rate = 40, .capacity = 65, .moving_hits = 6,
+      .pass_range = 30, .turret = false, .length = 29, .width = 35, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
