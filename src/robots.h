@@ -22,7 +22,11 @@ typedef struct {
     uint8_t length;      /* inches with bumpers, front to back */
     uint8_t width;       /* inches with bumpers */
     bool tall;           /* too tall for the trench, which is 22.25 in high */
+    uint8_t guesses;     /* GUESS_ flags: which of the above are not from FRS. Size and trench never are */
 } robot_spec_t;
+
+#define GUESS_AIM  1
+#define GUESS_PASS 2
 
 #define ROBOT_COUNT 1
 

@@ -16,3 +16,4 @@ check:
 	$(HOST_CC) tests/test_menu.c src/menu.c $(SIM) -o obj/test_menu && obj/test_menu
 	$(HOST_CC) tests/test_field.c src/field.c src/view.c -o obj/test_field && obj/test_field
 	$(HOST_CC) tests/test_sim.c $(SIM) -lm -o obj/test_sim && obj/test_sim
+	$(HOST_CC) tests/test_robots.c $(SIM) -o obj/test_robots && obj/test_robots
