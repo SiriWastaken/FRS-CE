@@ -37,4 +37,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "2056", "OP Robotics", "Desperate Measures",
       .speed = 148, .accel = 29, .push = 130, .fire_rate = 11, .intake_rate = 40, .capacity = 65, .moving_hits = 82,
       .pass_range = 30, .turret = true, .length = 33, .width = 32, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "2481", "Roboteers", "Clyde",
+      .speed = 141, .accel = 24, .push = 152, .fire_rate = 20, .intake_rate = 40, .capacity = 115, .moving_hits = 0,
+      .pass_range = 30, .turret = false, .length = 39, .width = 30, .tall = true, .guesses = GUESS_AIM | GUESS_PASS },
 };
