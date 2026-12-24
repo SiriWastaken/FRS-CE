@@ -3,7 +3,7 @@ DESCRIPTION = "FRS-CE REBUILT Simulator"
 COMPRESSED = NO
 ARCHIVED = NO
 
-CFLAGS = -Wall -Wextra -Oz
+CFLAGS = -Wall -Wextra -O2
 
 include $(shell cedev-config --makefile)
 
