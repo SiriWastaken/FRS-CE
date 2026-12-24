@@ -5,7 +5,7 @@
 
 #define RADIUS       FIELD_UNITS(2.955) /* 5.91 in across, manual 5.10 */
 #define OPENING      FIELD_UNITS(20.85) /* hub opening, centre to flat */
-#define INTAKE_DEPTH FIELD_UNITS(12)    /* more than a robot travels in one step */
+#define INTAKE_DEPTH FIELD_UNITS(7.5)   /* more than a robot travels between two sweeps */
 #define BUMPER       FIELD_UNITS(3.5)   /* the intake is as wide as the frame inside the bumpers */
 #define EXIT_STEPS   1                  /* between fuel leaving a hub */
 #define STOP_SPEED   512
@@ -220,21 +220,25 @@ static uint8_t sweep_tile(fuel_t *fuel, uint8_t row, uint8_t column, const box_t
         touch(robot, false, &x, &y); /* the rest is pushed */
     }
 
-    /* On, the way it is pushed, to the first tile that the robot does not touch. If a wall or a structure
-       is in the way it stays, under the bumper. */
+    /* On, the way it is pushed, to the first tile that the robot does not touch. Fuel squeezed against a wall or a
+       structure slips out along it instead. If there is no room at all it stays, under the bumper. */
+    static const int8_t path[][2] = { /* tiles outward, tiles along the robot's side */
+        { 0, 0 }, { 1, 0 }, { 2, 0 }, { 0, 1 }, { 0, -1 }, { 0, 2 }, { 0, -2 }, { 0, 3 }, { 0, -3 },
+    };
     int step_x = x - centre_x(column), step_y = y - centre_y(row);
     const int longest = abs(step_x) > abs(step_y) ? abs(step_x) : abs(step_y);
     if (!longest)
         return taken;
     step_x = step_x * FUEL_TILE / longest;
     step_y = step_y * FUEL_TILE / longest;
-    for (uint8_t tries = 0; tries < 3; tries++, x += step_x, y += step_y) {
-        contain(solids, &x, &y);
-        const uint8_t to_row = row_of(y), to_column = column_of(x);
+    for (uint8_t i = 0; i < sizeof path / sizeof *path; i++) {
+        int to_x = x + path[i][0] * step_x - path[i][1] * step_y, to_y = y + path[i][0] * step_y + path[i][1] * step_x;
+        contain(solids, &to_x, &to_y);
+        const uint8_t to_row = row_of(to_y), to_column = column_of(to_x);
         int middle_x = centre_x(to_column), middle_y = centre_y(to_row);
         if (fuel->tiles[to_row][to_column] < FUEL_TILE_MAX && touch(robot, false, &middle_x, &middle_y) == TOUCH_NONE) {
             *tile = 0;
-            settle(fuel, x, y, count);
+            settle(fuel, to_x, to_y, count);
             break;
         }
     }

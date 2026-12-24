@@ -79,6 +79,8 @@ void gfx_FillTriangle(int ax, int ay, int bx, int by, int cx, int cy)
 
 void gfx_TransparentSprite(const gfx_sprite_t *sprite, int x, int y)
 {
+    if (sprite->width <= 11) /* fuel */
+        assert(clip[2] - clip[0] >= sprite->width && clip[3] - clip[1] >= sprite->height);
     for (int i = 0; i < sprite->width * sprite->height; i++)
         if (sprite->data[i] != clear_color)
             dot(x + i % sprite->width, y + i / sprite->width, sprite->data[i]);

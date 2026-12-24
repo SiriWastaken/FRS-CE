@@ -48,6 +48,21 @@ static void repaint(const view_t *view, const fuel_t *fuel, area_t area)
         area.y1 = VIEW_BOTTOM;
     if (area.x0 >= area.x1 || area.y0 >= area.y1)
         return;
+    /* graphx cannot be relied on to cut both sides off a sprite, so no area is smaller than one. Only slivers at the
+       edge of the view are. */
+    const uint8_t size = fuel_pixels(view->zoom);
+    if (area.x1 - area.x0 < size) {
+        if (area.x0 == 0)
+            area.x1 = size;
+        else
+            area.x0 = area.x1 - size;
+    }
+    if (area.y1 - area.y0 < size) {
+        if (area.y0 == VIEW_TOP)
+            area.y1 = VIEW_TOP + size;
+        else
+            area.y0 = area.y1 - size;
+    }
     gfx_SetClipRegion(area.x0, area.y0, area.x1, area.y1);
     background_restore(&area);
     fuel_draw_resting(view, fuel, &area);

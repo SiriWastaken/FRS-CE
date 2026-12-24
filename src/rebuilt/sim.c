@@ -208,7 +208,7 @@ bool sim_toggle_hopper(sim_t *sim)
 }
 
 /* Always intaking: fuel at the front goes in, as fast as the intake allows, until the robot is full. */
-static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, bool moved)
+static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, const body_t *old, bool moved)
 {
     uint8_t room = sim_capacity(robot) - robot->fuel;
 
@@ -217,7 +217,15 @@ static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, bool moved)
         robot->intake_room = 5 * SIM_STEPS_PER_SECOND - 1; /* at most 4 in one step */
     if (room > robot->intake_room / SIM_STEPS_PER_SECOND)
         room = robot->intake_room / SIM_STEPS_PER_SECOND;
-    uint8_t taken = fuel_sweep(&sim->fuel, &box, room, moved, sim->solids);
+    uint8_t taken = 0;
+    if (moved) { /* also half way: in a whole step, fuel at the side could get past the bumper and into the intake */
+        const body_t *now = &robot->body;
+        const body_t half = { .x = (old->x + now->x) / 2, .y = (old->y + now->y) / 2,
+                              .heading = old->heading + (int16_t)(now->heading - old->heading) / 2 };
+        const box_t between = drive_box(&half, box.hx, box.hy);
+        taken = fuel_sweep(&sim->fuel, &between, room, true, sim->solids);
+    }
+    taken += fuel_sweep(&sim->fuel, &box, room - taken, moved, sim->solids);
     robot->fuel += taken;
     robot->intake_room -= taken * SIM_STEPS_PER_SECOND;
 
@@ -257,7 +265,7 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     if (body_moved(&robot->body, &old))
         drive_collide(&robot->body, &box, sim->solids, solids);
     const bool moved = body_moved(&robot->body, &old); /* not when it is pressed against a wall */
-    collect_fuel(sim, robot, box, moved);
+    collect_fuel(sim, robot, box, &old, moved);
 
     uint8_t scored[2] = { 0, 0 };
     fuel_step(&sim->fuel, sim->solids, scored);

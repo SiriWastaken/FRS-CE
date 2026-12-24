@@ -199,15 +199,15 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 - Push is shown but unused, because there is nothing to push.
 - Chosen here for every robot: one turn a second, 60% speed on bumps, and shots that cross the ground at 300 in/s.
 - Every robot starts with its front bumper on the starting line, in front of a bump.
-- Physics runs at a fixed 16 steps a second, separate from drawing, so nothing moves more than 16 times a second. Below 4 frames a second the robot slows down, but the match clock keeps real time.
+- Physics runs at a fixed 16 steps a second, separate from drawing, so nothing moves more than 16 times a second. Below 4 frames a second the robot slows down, but the match clock keeps real time. Fuel contact is checked twice a step, so that only the front of the robot takes fuel in.
 - Collisions use a separating axis test, without bounce or spin. Depot barriers do not slow robots.
 
 ## Memory and hardware
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 51,402 | build output |
-| Code and constants | 51,325 | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 51,492 | build output |
+| Code and constants | 51,415 | `z80-none-elf-size` |
 | Static variables | 31,870, of which 24,027 is the saved robot picture | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |

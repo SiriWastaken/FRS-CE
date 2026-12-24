@@ -348,6 +348,19 @@ static void test_intake(void)
                        abs(fuel_tile_y(row) + FUEL_TILE / 2 - b.y) > b.hy);
     }
 
+    robot_spec_t fast = tester; /* the sides only push, even on the fastest robot */
+    fast.speed = 167;
+    fast.accel = 34;
+    for (int side = -1; side <= 1; side += 2)
+        for (int y = 60; y < 260; y += 7) {
+            begin(&sim, ALLIANCE_BLUE);
+            fuel_reset(&sim.fuel, sim.solids);
+            sim.robot.spec = &fast;
+            robot_t *r = place(&sim, 240, y, side * 90);
+            run(&sim, (drive_t){ .x = 1 }, T(50));
+            assert(r->fuel == 0);
+        }
+
     begin(&sim, ALLIANCE_BLUE); /* stops at capacity */
     fuel_reset(&sim.fuel, sim.solids);
     robot_t *r = place(&sim, 250, 110, 0);
