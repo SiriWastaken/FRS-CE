@@ -28,4 +28,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "1678", "Citrus Circuits", "Limestone",
       .speed = 144, .accel = 29, .push = 130, .fire_rate = 24, .intake_rate = 35, .capacity = 85, .moving_hits = 6,
       .pass_range = 30, .turret = false, .length = 37, .width = 30, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "254", "The Cheesy Poofs", "Overload",
+      .speed = 144, .accel = 29, .push = 130, .fire_rate = 26, .intake_rate = 40, .capacity = 80, .moving_hits = 7,
+      .pass_range = 30, .turret = false, .length = 34, .width = 33, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
