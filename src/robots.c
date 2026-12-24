@@ -55,4 +55,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "5460", "Strike Zone", "HELIOS",
       .speed = 144, .accel = 29, .push = 127, .fire_rate = 18, .intake_rate = 45, .capacity = 75, .moving_hits = 50,
       .pass_range = 30, .turret = false, .length = 31, .width = 36, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "6329", "The Bucks' Wrath", "Roman II",
+      .speed = 141, .accel = 27, .push = 140, .fire_rate = 23, .intake_rate = 40, .capacity = 80, .moving_hits = 15,
+      .pass_range = 30, .turret = false, .length = 35, .width = 31, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
