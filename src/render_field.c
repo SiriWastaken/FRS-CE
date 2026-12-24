@@ -131,7 +131,7 @@ static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
     static const uint16_t digits[10] = { /* rows from the top, 3 bits each */
         075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
     };
-    const uint8_t size = zoom + 1;
+    const uint8_t size = zoom ? 2 : 1;
     const int width = ((int)strlen(team) * 4 - 1) * size;
     int x = cx - width / 2;
     const int y = cy - 5 * size / 2;
