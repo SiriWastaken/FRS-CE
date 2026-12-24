@@ -42,7 +42,7 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
             /* The uprights and the supports behind them. The 32.25 in gap is too narrow for a robot. */
             element.rect = (field_rect_t){ 0, element.rect.y0 + FIELD_UNITS(1.875), FIELD_UNITS(43.5),
                                            element.rect.y1 - FIELD_UNITS(1.875) };
-        else if (element.kind != FIELD_HUB && element.kind != FIELD_TRENCH_BASE)
+        else if (element.kind != FIELD_HUB && element.kind != FIELD_TRENCH_BASE && element.kind != FIELD_TRENCH_ARM)
             continue;
         for (uint8_t a = ALLIANCE_BLUE; a <= ALLIANCE_RED; a++) {
             field_rect_t r = field_rect(&element, a);
@@ -241,6 +241,7 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     static const drive_t stop;
     match_t *match = &sim->match;
     robot_t *robot = &sim->robot;
+    const uint8_t solids = robot->spec->tall ? SIM_SOLIDS : FUEL_SOLIDS;
 
     if (match->phase == MATCH_READY || match->phase == MATCH_DONE)
         return false;
@@ -251,7 +252,7 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     move_robot(sim, robot, match_enabled(match) ? drive : &stop);
     /* Two passes settle a robot squeezed between a structure and a wall. */
     for (uint8_t pass = 0; pass < 2; pass++) {
-        for (uint8_t i = 0; i < SIM_SOLIDS; i++)
+        for (uint8_t i = 0; i < solids; i++)
             collide_solid(robot, &sim->solids[i]);
         collide_walls(robot);
     }

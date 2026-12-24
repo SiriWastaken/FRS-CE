@@ -15,7 +15,7 @@
    Positions are field units times 256, speeds are the same per step. */
 
 #define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
-#define SIM_SOLIDS FUEL_SOLIDS
+#define SIM_SOLIDS (FUEL_SOLIDS + 4) /* the trench arms come last: only tall robots hit them */
 
 typedef struct {
     const robot_spec_t *spec;

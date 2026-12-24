@@ -51,7 +51,7 @@ static void check_apart(const sim_t *sim)
     box_t a = box(&sim->robot);
     int ex = (a.hx * abs(a.c) + a.hy * abs(a.s)) >> 8, ey = (a.hx * abs(a.s) + a.hy * abs(a.c)) >> 8;
     assert(a.x >= ex && a.x <= FIELD_LENGTH - ex && a.y >= ey && a.y <= FIELD_WIDTH - ey);
-    for (int j = 0; j < SIM_SOLIDS; j++)
+    for (int j = 0; j < (sim->robot.spec->tall ? SIM_SOLIDS : FUEL_SOLIDS); j++)
         assert(!boxes_collide(&a, &sim->solids[j], &hit) || hit.depth <= FIELD_UNITS(3));
 }
 
@@ -121,6 +121,19 @@ static void test_obstacles(void)
     run(&sim, (drive_t){ .x = 1 }, 50);
     assert(inches(r->x) > 230);
 
+    robot_spec_t tall = robots[0]; /* a tall robot is stopped by the arm, but not by the bump */
+    tall.tall = true;
+    sim.robot.spec = &tall;
+    for (int side = 0; side < 2; side++) {
+        r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 25 : 25, 0);
+        run(&sim, (drive_t){ .x = side ? -1 : 1 }, 50);
+        assert(fabs((side ? 651.22 - inches(r->x) : inches(r->x)) - (180.11 - 17)) < 0.3);
+        r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 98.8 : 98.8, 0);
+        run(&sim, (drive_t){ .x = side ? -1 : 1 }, 80);
+        assert((side ? 651.22 - inches(r->x) : inches(r->x)) > 230);
+    }
+    sim.robot.spec = robots;
+
     for (int side = 0; side < 2; side++) { /* over a bump of either colour, slower */
         r = place(&sim, side ? 651.22 - 120 : 120, side ? 317.69 - 98.8 : 98.8, 0);
         int slowest = 1 << 20;
@@ -134,18 +147,26 @@ static void test_obstacles(void)
     }
 }
 
-/* The solver must hold up against anything the keys can do. */
+/* The solver must hold up against anything the keys can do, for any shape of robot. */
 static void test_random_driving(void)
 {
     static sim_t sim;
-    begin(&sim, ALLIANCE_BLUE);
-    drive_t drive = idle;
-    for (int i = 0; i < 300000; i++) {
-        if (rand() % 25 == 0)
-            drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, false };
-        sim.match.steps_left = 65535;
-        sim_step(&sim, &drive);
-        check_apart(&sim);
+    robot_spec_t shape = robots[0];
+    for (int kind = 0; kind < 4; kind++) {
+        shape.length = kind & 1 ? 39 : 30;
+        shape.width = kind & 1 ? 30 : 39;
+        shape.tall = kind >= 2;
+        begin(&sim, ALLIANCE_BLUE);
+        sim_reset(&sim, ALLIANCE_BLUE, &shape);
+        sim.match.phase = MATCH_END_GAME;
+        drive_t drive = idle;
+        for (int i = 0; i < 80000; i++) {
+            if (rand() % 25 == 0)
+                drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, false };
+            sim.match.steps_left = 65535;
+            sim_step(&sim, &drive);
+            check_apart(&sim);
+        }
     }
 }
 

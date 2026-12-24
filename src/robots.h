@@ -17,6 +17,7 @@ typedef struct {
     uint8_t pass_range;  /* ft */
     uint8_t length;      /* inches with bumpers, front to back */
     uint8_t width;       /* inches with bumpers */
+    bool tall;           /* too tall for the trench, which is 22.25 in high */
 } robot_spec_t;
 
 #define ROBOT_COUNT 1
