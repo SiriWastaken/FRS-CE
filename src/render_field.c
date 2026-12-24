@@ -104,10 +104,12 @@ static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
         075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
     };
     const uint8_t size = zoom + 1;
-    int x = cx - ((int)strlen(team) * 4 - 1) * size / 2;
+    const int width = ((int)strlen(team) * 4 - 1) * size;
+    int x = cx - width / 2;
     const int y = cy - 5 * size / 2;
 
-    gfx_SetColor(C_BG);
+    fill(C_BG, x - 1, y - 1, width + 2, 5 * size + 2); /* keeps it readable where it is wider than the robot */
+    gfx_SetColor(C_INK);
     for (; *team; team++, x += 4 * size) {
         uint16_t bits = digits[*team - '0'];
         for (int8_t row = 4; row >= 0; row--)
