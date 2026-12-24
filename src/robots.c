@@ -64,4 +64,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "125", "NUTRONs", "FLUX",
       .speed = 151, .accel = 29, .push = 127, .fire_rate = 12, .intake_rate = 35, .capacity = 70, .moving_hits = 70,
       .pass_range = 30, .turret = true, .length = 33, .width = 30, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "359", "Hawaiian Kids", "Poi Pounder XXVII",
+      .speed = 144, .accel = 29, .push = 100, .fire_rate = 12, .intake_rate = 30, .capacity = 65, .moving_hits = 57,
+      .pass_range = 30, .turret = false, .length = 30, .width = 33, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
