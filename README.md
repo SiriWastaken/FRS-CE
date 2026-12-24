@@ -134,37 +134,57 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 
 | Team | Robot | Speed ft/s | Accel ft/s2 | Push lb | Fire /s | Intake /s | Fuel | On move | Aims with | Pass ft | Size in | Trench |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2910 Jack in the Bot | Re-Blitz | 16.7 | 29 | 130 | 32 | 50 | 55 | 0% | Chassis | 33 | 30 x 37* | Fits* |
-| 7558 ALT-F4 | Vanguard | 14.8 | 28 | 132 | 22 | 40 | 65 | 20% | Chassis | 30* | 33 x 35* | Fits* |
-| 1690 Orbit | KEPLER | 14.4 | 29 | 130 | 13 | 40 | 50 | 95% | Turret | 30* | 31 x 31* | Fits* |
-| 4414 HighTide | RIPCURRENT | 14.1 | 26 | 142 | 14 | 50 | 115 | 90% | Turret | 31 | 35 x 34* | Too tall* |
-| 1114 Simbotics | Simbot Tim | 13.2 | 26 | 142 | 20 | 40 | 90 | 32% | Chassis* | 30* | 38 x 31* | Too tall* |
-| 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis* | 30* | 32 x 37* | Fits* |
-| 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Chassis* | 30* | 36 x 33* | Too tall* |
-| 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 50-85 | 6% | Chassis* | 30* | 37 x 30* | Hopper down |
-| 254 The Cheesy Poofs | Overload | 14.4 | 29 | 130 | 26 | 40 | 80 | 7% | Chassis* | 30* | 34 x 33* | Fits* |
-| 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | Turret* | 30* | 32 x 30* | Fits* |
-| 2056 OP Robotics | Desperate Measures | 14.8 | 29 | 130 | 11 | 40 | 65 | 82% | Turret* | 30* | 33 x 32* | Fits* |
-| 2481 Roboteers | Clyde | 14.1 | 24 | 152 | 20 | 40 | 115 | 0% | Chassis* | 30* | 39 x 30* | Too tall* |
-| 9999 West Coast Products | Competitive Concept | 14.4 | 34 | 109 | 10 | 18 | 45 | 0% | Chassis* | 30* | 29 x 29* | Fits* |
-| 1833 Team BEAN | Clover | 14.4 | 25 | 150 | 18 | 30 | 65 | 45% | Chassis* | 30* | 30 x 34* | Fits* |
-| 9496 LYNK | Matterhorn | 14.4 | 29 | 130 | 20 | 30 | 80 | 5% | Chassis* | 30* | 36 x 31* | Fits* |
-| 9785 Alectrona | Lickitung | 16.1 | 34 | 109 | 18 | 40 | 65 | 6% | Chassis* | 30* | 29 x 35* | Fits* |
-| 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 45-75 | 50% | Chassis* | 30* | 31 x 36* | Hopper down |
-| 6329 The Bucks' Wrath | Roman II | 14.1 | 27 | 140 | 23 | 40 | 80 | 15% | Chassis* | 30* | 35 x 31* | Fits* |
-| 6328 Mechanical Advantage | DARWIN | 14.1 | 28 | 131 | 16 | 35 | 80 | 49% | Chassis* | 30* | 34 x 34* | Fits* |
-| 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret* | 30* | 33 x 30* | Fits* |
-| 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Chassis* | 30* | 30 x 33* | Fits* |
-| 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis* | 30* | 28 x 38* | Fits* |
-| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 45-75 | 4% | Chassis* | 30* | 35 x 29* | Hopper down |
+| 2910 Jack in the Bot | Re-Blitz | 16.7 | 29 | 130 | 32 | 50 | 55 | 0% | Chassis | 33 | 36 x 36 | Fits |
+| 7558 ALT-F4 | Vanguard | 14.8 | 28 | 132 | 22 | 40 | 65 | 20% | Chassis | 30* | 34 x 34* | Fits |
+| 1690 Orbit | KEPLER | 14.4 | 29 | 130 | 13 | 40 | 50 | 95% | Turret | 30* | 32 x 36 | Fits |
+| 4414 HighTide | RIPCURRENT | 14.1 | 26 | 142 | 14 | 50 | 115 | 90% | Turret | 31 | 32 x 39 | Fits |
+| 1114 Simbotics | Simbot Tim | 13.2 | 26 | 142 | 20 | 40 | 90 | 32% | Chassis | 30* | 30 x 36 | Too tall* |
+| 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis | 30* | 30 x 30* | Fits* |
+| 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Turret | 30* | 36 x 40* | Too tall |
+| 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 50-85 | 6% | Chassis* | 30* | 34 x 34 | Hopper down |
+| 254 The Cheesy Poofs | Overload | 14.4 | 29 | 130 | 26 | 40 | 80 | 7% | Chassis | 30* | 32 x 36* | Fits |
+| 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | Turret* | 30* | 34 x 34* | Fits* |
+| 2056 OP Robotics | Desperate Measures | 14.8 | 29 | 130 | 11 | 40 | 65 | 82% | Turret* | 30* | 33 x 37* | Fits* |
+| 2481 Roboteers | Clyde | 14.1 | 24 | 152 | 20 | 40 | 115 | 0% | Chassis* | 30* | 34 x 34* | Too tall* |
+| 9999 West Coast Products | Competitive Concept | 14.4 | 34 | 109 | 10 | 18 | 45 | 0% | Chassis* | 30* | 34 x 34 | Fits* |
+| 1833 Team BEAN | Clover | 14.4 | 25 | 150 | 18 | 30 | 65 | 45% | Chassis* | 30* | 31 x 37 | Fits* |
+| 9496 LYNK | Matterhorn | 14.4 | 29 | 130 | 20 | 30 | 80 | 5% | Chassis | 30* | 34 x 34 | Fits |
+| 9785 Alectrona | Lickitung | 16.1 | 34 | 109 | 18 | 40 | 65 | 6% | Chassis* | 30* | 34 x 34* | Fits* |
+| 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 45-75 | 50% | Chassis | 30* | 34 x 34* | Hopper down |
+| 6329 The Bucks' Wrath | Roman II | 14.1 | 27 | 140 | 23 | 40 | 80 | 15% | Chassis | 30* | 31 x 37 | Fits |
+| 6328 Mechanical Advantage | DARWIN | 14.1 | 28 | 131 | 16 | 35 | 80 | 49% | Chassis | 30* | 33 x 34 | Fits |
+| 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret* | 30* | 34 x 34* | Fits* |
+| 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Turret | 30* | 34 x 34* | Fits |
+| 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis | 30* | 35 x 35* | Fits* |
+| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 45-75 | 4% | Chassis* | 30* | 34 x 34* | Hopper down |
 
-Figures come from the robot pages on [FRS](https://frsim.com). Those marked * are estimates made for this project, **not real team data**:
+The performance figures come from the robot pages on [FRS](https://frsim.com). Sizes are front to back by side to side, with bumpers. Anything marked * is an estimate, **not real team data**.
 
-- **Size:** a different shape for each robot, front to back by side to side, bumpers included, within the 110 in frame perimeter of rule R104.
-- **Trench:** robots that hold 90 fuel or more are taken to be too tall for the 22.25 in trench. They hit its arm and have to use the bumps.
+**Where sizes come from.** Most sources give the bare frame, so 3.5 in of bumper is added on each side.
+
+| Team | Source |
+|---|---|
+| 2910 | [robot code](https://github.com/FRCTeam2910/2026CompetitionRobot-Public) |
+| 1690 | [reveal thread](https://www.chiefdelphi.com/t/orbit-1690-2026-robot-reveal-kepler/515277?page=2) |
+| 4414 | [team binder](https://2026.team4414.com): 25 x 32 frame with cut rear corners. Which side is the front is inferred |
+| 1114 | [robot code](https://github.com/Simbotics/2026-Simbot-Tim) |
+| 1678 | [robot page](https://www.citruscircuits.org/2026-robot) |
+| 254* | [team binder](https://binder.team254.com/2026/): 25 x 29 frame. Which side is the front is not stated |
+| 2056* | [forum answer](https://www.chiefdelphi.com/raw/502550/187): the year is inferred |
+| 4946* | engineering report in the [CAD release](https://www.chiefdelphi.com/t/4946-the-alpha-dogs-2026-cad-and-documentation-release/521568): a half circle with a flat edge. Its length, and the flat edge being the front, are estimates |
+| 9999 | [WCP code](https://github.com/wcpllc/2026CompetitiveConcept) |
+| 1833 | [robot code](https://github.com/team1833/2026-public) |
+| 9496, 6329 | models made from the teams' CAD in [frc-3d-sim](https://github.com/ryanabraham1/frc-3d-sim) |
+| 6328 | [robot code](https://github.com/Mechanical-Advantage/RobotCode2026Public) |
+| 7769* | swerve module positions in its [robot code](https://github.com/Team7769/2026-Season) |
+| 2046* | the 28 in frame of its earlier [alpha robot](https://www.chiefdelphi.com/t/2046-cad-and-tech-binder-release-2026/523823) |
+| 7558, 118, 2481, 9785, 5460, 125, 359, 498 | nothing found, so a 27 in square frame is used |
+
+- **Trench:** 4946 is about 30 in tall, over the 22.25 in limit. For 1114 sources disagree, and for 2481 it is a guess from its 115 fuel.
 - **Hoppers:** 498, 1678 and 5460 have a hopper that adds about 30 fuel when raised, and only fit the trench with it down. The exact split is approximate. It cannot be raised under the trench, or lowered while it holds more than the lower limit.
-- **Aiming:** where it was not listed, robots that score at least 70% on the move get a turret.
+- **Aiming:** where nothing was published, robots that score at least 70% on the move get a turret. 5460's real turret only turns 15 to 30 degrees each way, so here it aims with the chassis.
 - **Passing:** 30 ft where no figure was listed.
+- **Drawing:** every intake is drawn 9 in past the bumper, since the few published reaches are 8 to 12 in. Shooters are drawn at the rear. Both are only for looks: fuel is picked up at the bumper, and collisions use the full rectangle.
 
 ## Physics
 
@@ -179,8 +199,8 @@ Figures come from the robot pages on [FRS](https://frsim.com). Those marked * ar
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 25,434 | build output |
-| Code and constants | 25,354 | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 26,208 | build output |
+| Code and constants | 26,129 | `z80-none-elf-size` |
 | Static variables | 7,957 mostly the fuel | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
