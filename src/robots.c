@@ -58,4 +58,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "6329", "The Bucks' Wrath", "Roman II",
       .speed = 141, .accel = 27, .push = 140, .fire_rate = 23, .intake_rate = 40, .capacity = 80, .moving_hits = 15,
       .pass_range = 30, .turret = false, .length = 35, .width = 31, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "6328", "Mechanical Advantage", "DARWIN",
+      .speed = 141, .accel = 28, .push = 131, .fire_rate = 16, .intake_rate = 35, .capacity = 80, .moving_hits = 49,
+      .pass_range = 30, .turret = false, .length = 34, .width = 34, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
