@@ -21,9 +21,9 @@ int main(void)
         for (int side = 0; side < 2; side++) {
             sim_reset(&sim, side, r);
             sim_start(&sim);
-            int x = sim.robot.x, y = sim.robot.y;
+            int x = sim.robot.body.x, y = sim.robot.body.y;
             sim_step(&sim, &(drive_t){ 0 });
-            assert(sim.robot.x == x && sim.robot.y == y);
+            assert(sim.robot.body.x == x && sim.robot.body.y == y);
             for (int step = 0; step < 6 * SIM_STEPS_PER_SECOND; step++)
                 sim_step(&sim, &(drive_t){ .shoot = true });
             assert(sim.robot.fuel == 0 && sim.match.score[side] == 8);

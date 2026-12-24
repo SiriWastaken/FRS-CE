@@ -103,7 +103,7 @@ static void check_frame(uint8_t fps)
     static buffer_t shown[2], scratch;
     static uint8_t turn;
 
-    view_follow(&view, sim.robot.x >> 8, sim.robot.y >> 8);
+    view_follow(&view, sim.robot.body.x >> 8, sim.robot.body.y >> 8);
     screen = shown[turn];
     render_field(&view, &sim, fps);
     screen = scratch;

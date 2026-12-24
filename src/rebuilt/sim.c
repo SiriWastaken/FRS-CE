@@ -17,6 +17,11 @@
 #define PRELOAD      8
 #define CHUTE_FUEL   24
 
+static box_t robot_box(const robot_t *robot)
+{
+    return drive_box(&robot->body, robot->spec->length * FIELD_UNITS(0.5), robot->spec->width * FIELD_UNITS(0.5));
+}
+
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
 {
     const bool red = alliance == ALLIANCE_RED;
@@ -25,9 +30,7 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
 
     sim->robot = (robot_t){
         .spec = spec,
-        .x = (red ? FIELD_LENGTH - x : x) << 8,
-        .y = (red ? FIELD_WIDTH - y : y) << 8,
-        .heading = red ? 0x8000 : 0,
+        .body = { .x = (red ? FIELD_LENGTH - x : x) << 8, .y = (red ? FIELD_WIDTH - y : y) << 8, .heading = red ? 0x8000 : 0 },
         .alliance = alliance,
         .fuel = PRELOAD,
     };
@@ -62,16 +65,9 @@ void sim_skip(sim_t *sim)
     match_step(&sim->match, fuel_random(&sim->fuel, 2));
 }
 
-static int approach(int value, int target, int step)
-{
-    if (value < target)
-        return value + step < target ? value + step : target;
-    return value - step > target ? value - step : target;
-}
-
 static bool on_bump(const robot_t *robot)
 {
-    int x = robot->x >> 8, y = robot->y >> 8;
+    int x = robot->body.x >> 8, y = robot->body.y >> 8;
     if (x > FIELD_LENGTH / 2) { /* red is blue turned around */
         x = FIELD_LENGTH - x;
         y = FIELD_WIDTH - y;
@@ -84,23 +80,6 @@ static bool on_bump(const robot_t *robot)
     return false;
 }
 
-static box_t robot_box(const robot_t *robot)
-{
-    return (box_t){ robot->x >> 8, robot->y >> 8, robot->spec->length * FIELD_UNITS(0.5), robot->spec->width * FIELD_UNITS(0.5),
-                    trig_cos(robot->heading), trig_sin(robot->heading) };
-}
-
-/* How far a turned box reaches along each field axis. */
-static int extent_x(const box_t *box)
-{
-    return (box->hx * abs(box->c) + box->hy * abs(box->s)) >> 8;
-}
-
-static int extent_y(const box_t *box)
-{
-    return (box->hx * abs(box->s) + box->hy * abs(box->c)) >> 8;
-}
-
 /* Where to shoot from here. In its own alliance zone the robot shoots at its hub. Elsewhere that is not
    allowed (G407), so it passes straight back towards the zone. Returns true for the hub. */
 static bool find_target(const robot_t *robot, int *dx, int *dy)
@@ -108,7 +87,7 @@ static bool find_target(const robot_t *robot, int *dx, int *dy)
     const bool red = robot->alliance == ALLIANCE_RED;
     const box_t box = robot_box(robot);
     const int from_wall = red ? FIELD_LENGTH - box.x : box.x;
-    const bool at_hub = from_wall - extent_x(&box) < FIELD_UNITS(158.6);
+    const bool at_hub = from_wall - box_extent_x(&box) < FIELD_UNITS(158.6);
 
     if (at_hub) {
         *dx = FIELD_UNITS(182.11) - from_wall;
@@ -134,7 +113,7 @@ static int distance_to(int dx, int dy)
 /* Turn rate that brings the robot's front round to (dx, dy) without overshoot. *aimed is set once it is there. */
 static int aim_spin(const robot_t *robot, int dx, int dy, bool *aimed)
 {
-    int c = trig_cos(robot->heading), s = trig_sin(robot->heading);
+    int c = trig_cos(robot->body.heading), s = trig_sin(robot->body.heading);
     int distance = distance_to(dx, dy);
     int sine = distance ? (c * dy - s * dx) / distance : 0;
 
@@ -153,7 +132,7 @@ static void shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
     fuel_t *fuel = &sim->fuel;
     const int out = robot->alliance == ALLIANCE_RED ? -1 : 1;
 
-    if (at_hub && abs(robot->vx) + abs(robot->vy) > MOVING_SPEED && fuel_random(fuel, 100) >= robot->spec->moving_hits)
+    if (at_hub && abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED && fuel_random(fuel, 100) >= robot->spec->moving_hits)
         dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* short of the hub, on the robot's side */
 
     int distance = distance_to(dx, dy);
@@ -164,7 +143,7 @@ static void shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
         dx = 8 * out; /* from beside the hub, stay on the open side of its net */
 
     uint8_t flight = distance / SHOT_SPEED + 1;
-    if (fuel_launch(fuel, robot->x, robot->y, (dx << 8) / flight, (dy << 8) / flight, flight)) {
+    if (fuel_launch(fuel, robot->body.x, robot->body.y, (dx << 8) / flight, (dy << 8) / flight, flight)) {
         robot->fuel--;
         robot->shot_wait += SIM_STEPS_PER_SECOND;
     }
@@ -194,36 +173,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     if (robot->shot_wait < spec->fire_rate && aimed && robot->fuel)
         shoot(sim, robot, dx, dy, at_hub);
 
-    robot->vx = approach(robot->vx, drive->x * speed, accel);
-    robot->vy = approach(robot->vy, drive->y * speed, accel);
-    robot->spin = approach(robot->spin, spin, SPIN_ACCEL);
-    robot->x += robot->vx;
-    robot->y += robot->vy;
-    robot->heading += robot->spin;
-}
-
-/* Adds `amount` of speed along the normal. */
-static void add_velocity(robot_t *robot, const contact_t *contact, int amount)
-{
-    robot->vx += (contact->nx * amount) >> 8;
-    robot->vy += (contact->ny * amount) >> 8;
-}
-
-static void collide_solid(robot_t *robot, const box_t *solid)
-{
-    contact_t hit;
-    const box_t box = robot_box(robot);
-    const int reach = box_reach(&box);
-    if (abs(box.x - solid->x) >= reach + solid->hx || abs(box.y - solid->y) >= reach + solid->hy)
-        return;
-    if (!boxes_collide(&box, solid, &hit))
-        return;
-
-    robot->x += hit.nx * hit.depth;
-    robot->y += hit.ny * hit.depth;
-    int closing = (robot->vx * hit.nx + robot->vy * hit.ny) >> 8;
-    if (closing < 0)
-        add_velocity(robot, &hit, -closing);
+    drive_move(&robot->body, drive->x * speed, drive->y * speed, spin, accel, SPIN_ACCEL);
 }
 
 uint8_t sim_capacity(const robot_t *robot)
@@ -255,32 +205,9 @@ bool sim_toggle_hopper(sim_t *sim)
     return true;
 }
 
-/* Keeps one axis inside the field walls. */
-static void clamp_axis(int *position, int *velocity, int extent, int size)
-{
-    int low = extent << 8, high = (size - extent) << 8;
-    if (*position < low) {
-        *position = low;
-        if (*velocity < 0)
-            *velocity = 0;
-    } else if (*position > high) {
-        *position = high;
-        if (*velocity > 0)
-            *velocity = 0;
-    }
-}
-
-static void collide_walls(robot_t *robot)
-{
-    const box_t box = robot_box(robot);
-    clamp_axis(&robot->x, &robot->vx, extent_x(&box), FIELD_LENGTH);
-    clamp_axis(&robot->y, &robot->vy, extent_y(&box), FIELD_WIDTH);
-}
-
 /* Always intaking: fuel at the front goes in, as fast as the intake allows, until the robot is full. */
-static void collect_fuel(sim_t *sim, robot_t *robot, bool moved)
+static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, bool moved)
 {
-    box_t box = robot_box(robot);
     uint8_t room = sim_capacity(robot) - robot->fuel;
 
     robot->intake_room += robot->spec->intake_rate;
@@ -303,6 +230,11 @@ static void collect_fuel(sim_t *sim, robot_t *robot, bool moved)
     }
 }
 
+static bool body_moved(const body_t *now, const body_t *old)
+{
+    return now->x != old->x || now->y != old->y || now->heading != old->heading;
+}
+
 bool sim_step(sim_t *sim, const drive_t *drive)
 {
     static const drive_t stop;
@@ -315,21 +247,20 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     sim->tick++;
     sim_skip(sim);
 
-    const robot_t old = *robot;
+    const body_t old = robot->body;
+    const uint8_t held = robot->fuel;
     move_robot(sim, robot, match_enabled(match) ? drive : &stop);
-    /* Two passes settle a robot squeezed between a structure and a wall. */
-    for (uint8_t pass = 0; pass < 2; pass++) {
-        for (uint8_t i = 0; i < solids; i++)
-            collide_solid(robot, &sim->solids[i]);
-        collide_walls(robot);
-    }
-    bool moved = robot->x != old.x || robot->y != old.y || robot->heading != old.heading;
-    collect_fuel(sim, robot, moved);
+    /* A robot that has not moved is already clear of everything. */
+    box_t box = robot_box(robot);
+    if (body_moved(&robot->body, &old))
+        drive_collide(&robot->body, &box, sim->solids, solids);
+    const bool moved = body_moved(&robot->body, &old); /* not when it is pressed against a wall */
+    collect_fuel(sim, robot, box, moved);
 
     uint8_t scored[2] = { 0, 0 };
     fuel_step(&sim->fuel, sim->solids, scored);
     for (uint8_t a = ALLIANCE_BLUE; a <= ALLIANCE_RED; a++)
         while (scored[a]--)
             match_add_fuel(match, a);
-    return moved || robot->fuel != old.fuel || sim->fuel.moving_count || match->steps_left % SIM_STEPS_PER_SECOND == 0;
+    return moved || robot->fuel != held || sim->fuel.moving_count || match->steps_left % SIM_STEPS_PER_SECOND == 0;
 }

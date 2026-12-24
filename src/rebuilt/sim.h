@@ -4,25 +4,20 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "collide.h"
+#include "drive.h"
 #include "field.h"
 #include "fuel.h"
 #include "match.h"
 #include "robots.h"
-#include "trig.h"
 
-/* The robot, its physics and the rules that tie them to the fuel and the match. No calculator headers and no drawing.
-   Positions are field units times 256, speeds are the same per step. */
+/* The robot's abilities, and the rules that tie it to the fuel and the match. No calculator headers and no drawing. */
 
 #define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
 #define SIM_SOLIDS (FUEL_SOLIDS + 4) /* the trench arms come last: only tall robots hit them */
 
 typedef struct {
     const robot_spec_t *spec;
-    int x, y;
-    int vx, vy;
-    angle_t heading;
-    int spin; /* angle per step */
+    body_t body;
     alliance_t alliance;
     uint8_t fuel;     /* held */
     bool raised;      /* the hopper is up: more room, but too tall for the trench */

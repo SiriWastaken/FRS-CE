@@ -47,7 +47,7 @@ int main(void)
         if (app.screen == SCREEN_GAME) {
             const robot_t *robot = &app.sim.robot;
             redraw |= run_simulation(&app.sim, &last);
-            view_follow(&app.view, robot->x >> 8, robot->y >> 8);
+            view_follow(&app.view, robot->body.x >> 8, robot->body.y >> 8);
             timing_mark(TIME_PHYSICS);
         } else {
             last = clock();

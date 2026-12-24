@@ -212,7 +212,7 @@ static void draw_robot(const view_t *view, const robot_t *robot)
     const int in_x = hx - FIELD_UNITS(3.5), in_y = hy - FIELD_UNITS(3.5); /* inside the bumpers */
     const int intake = hx + INTAKE_REACH;
     const int arrow[3][2] = { { hx, -FIELD_UNITS(8) }, { hx, FIELD_UNITS(8) }, { hx + ARROW_REACH, 0 } };
-    const box_t pose = { robot->x >> 8, robot->y >> 8, 0, 0, trig_cos(robot->heading), trig_sin(robot->heading) };
+    const box_t pose = { robot->body.x >> 8, robot->body.y >> 8, 0, 0, trig_cos(robot->body.heading), trig_sin(robot->body.heading) };
 
     fill_bar(view, &pose, C_METAL, hx, intake, in_y);
     fill_bar(view, &pose, C_LINE, hx, intake - FIELD_UNITS(3), in_y - FIELD_UNITS(2));
@@ -518,8 +518,8 @@ static void draw_hub_openings(const view_t *view)
 static void note_robot(const view_t *view, const robot_t *robot, int16_t area[4])
 {
     const int front = robot->spec->length * FIELD_UNITS(0.5) + ARROW_REACH, side = robot->spec->width * FIELD_UNITS(0.5);
-    const int c = abs(trig_cos(robot->heading)), s = abs(trig_sin(robot->heading));
-    const int x = view_screen_x(view, robot->x >> 8), y = view_screen_y(view, robot->y >> 8);
+    const int c = abs(trig_cos(robot->body.heading)), s = abs(trig_sin(robot->body.heading));
+    const int x = view_screen_x(view, robot->body.x >> 8), y = view_screen_y(view, robot->body.y >> 8);
     int reach_x = view_pixels(view, (front * c + side * s) >> 8) + 3, reach_y = view_pixels(view, (front * s + side * c) >> 8) + 3;
     if (reach_x < 11) /* the team number can stick out */
         reach_x = 11;

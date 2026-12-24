@@ -35,19 +35,19 @@ static void run(sim_t *sim, drive_t drive, int steps)
 static robot_t *place(sim_t *sim, double x, double y, double degrees)
 {
     robot_t *r = &sim->robot;
-    r->x = (int)(x * 8) << 8;
-    r->y = (int)(y * 8) << 8;
-    r->heading = (angle_t)(int)(degrees * 65536 / 360);
-    r->vx = r->vy = r->spin = 0;
+    r->body.x = (int)(x * 8) << 8;
+    r->body.y = (int)(y * 8) << 8;
+    r->body.heading = (angle_t)(int)(degrees * 65536 / 360);
+    r->body.vx = r->body.vy = r->body.spin = 0;
     return r;
 }
 
 static double inches(int position) { return position / 2048.0; }
-static double speed(const robot_t *r) { return hypot(r->vx, r->vy) / 2048 * SIM_STEPS_PER_SECOND; }
+static double speed(const robot_t *r) { return hypot(r->body.vx, r->body.vy) / 2048 * SIM_STEPS_PER_SECOND; }
 
 static box_t box(const robot_t *r)
 {
-    return (box_t){ r->x >> 8, r->y >> 8, r->spec->length * 4, r->spec->width * 4, trig_cos(r->heading), trig_sin(r->heading) };
+    return (box_t){ r->body.x >> 8, r->body.y >> 8, r->spec->length * 4, r->spec->width * 4, trig_cos(r->body.heading), trig_sin(r->body.heading) };
 }
 
 /* Fails if the robot is outside the field or inside a structure. */
@@ -77,7 +77,7 @@ static void test_start(void)
         assert((int)sim.robot.alliance == side);
         check_apart(&sim);
         /* G303: bumpers overlap the robot starting line. */
-        double x = inches(sim.robot.x), front = (side ? 651.22 - x : x) + 17;
+        double x = inches(sim.robot.body.x), front = (side ? 651.22 - x : x) + 17;
         assert(front > 156.6 && front < 159.91);
         assert(!sim_step(&sim, &idle)); /* nothing moves by itself */
     }
@@ -92,8 +92,8 @@ static void test_drive(void)
     run(&sim, (drive_t){ .x = 1 }, 10); /* 26 ft/s2 */
     assert(fabs(speed(r) - 312 * 10 / 32.0) < 2);
     run(&sim, (drive_t){ .x = 1 }, 15);
-    assert(fabs(speed(r) - 169.2) < 1 && r->vy == 0); /* 14.1 ft/s */
-    assert(r->heading == (angle_t)(30 * 65536 / 360)); /* swerve: heading is independent */
+    assert(fabs(speed(r) - 169.2) < 1 && r->body.vy == 0); /* 14.1 ft/s */
+    assert(r->body.heading == (angle_t)(30 * 65536 / 360)); /* swerve: heading is independent */
     run(&sim, idle, 20);
     assert(speed(r) == 0);
 
@@ -103,7 +103,7 @@ static void test_drive(void)
 
     r = place(&sim, 325, 60, 0);
     run(&sim, (drive_t){ .turn = 1 }, 12);
-    assert(r->spin > 0 && r->heading > 0 && r->heading < 0x8000 && speed(r) == 0);
+    assert(r->body.spin > 0 && r->body.heading > 0 && r->body.heading < 0x8000 && speed(r) == 0);
 }
 
 static void test_obstacles(void)
@@ -113,19 +113,19 @@ static void test_obstacles(void)
 
     robot_t *r = place(&sim, 300, 60, 0); /* guardrail */
     run(&sim, (drive_t){ .y = -1 }, 60);
-    assert(fabs(inches(r->y) - 17) < 0.3 && r->vy == 0);
+    assert(fabs(inches(r->body.y) - 17) < 0.3 && r->body.vy == 0);
 
     r = place(&sim, 120, 158.8, 0); /* hub */
     run(&sim, (drive_t){ .x = 1 }, 60);
-    assert(fabs(inches(r->x) - (158.6 - 17)) < 0.3);
+    assert(fabs(inches(r->body.x) - (158.6 - 17)) < 0.3);
 
     r = place(&sim, 90, 147.47, 0); /* tower */
     run(&sim, (drive_t){ .x = -1 }, 40);
-    assert(fabs(inches(r->x) - (43.5 + 17)) < 0.3);
+    assert(fabs(inches(r->body.x) - (43.5 + 17)) < 0.3);
 
     r = place(&sim, 100, 25, 0); /* under the trench arm */
     run(&sim, (drive_t){ .x = 1 }, 50);
-    assert(inches(r->x) > 230);
+    assert(inches(r->body.x) > 230);
 
     robot_spec_t tall = tester; /* a tall robot is stopped by the arm, but not by the bump */
     tall.tall = true;
@@ -133,10 +133,10 @@ static void test_obstacles(void)
     for (int side = 0; side < 2; side++) {
         r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 25 : 25, 0);
         run(&sim, (drive_t){ .x = side ? -1 : 1 }, 50);
-        assert(fabs((side ? 651.22 - inches(r->x) : inches(r->x)) - (180.11 - 17)) < 0.3);
+        assert(fabs((side ? 651.22 - inches(r->body.x) : inches(r->body.x)) - (180.11 - 17)) < 0.3);
         r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 98.8 : 98.8, 0);
         run(&sim, (drive_t){ .x = side ? -1 : 1 }, 80);
-        assert((side ? 651.22 - inches(r->x) : inches(r->x)) > 230);
+        assert((side ? 651.22 - inches(r->body.x) : inches(r->body.x)) > 230);
     }
     sim.robot.spec = &tester;
 
@@ -145,9 +145,9 @@ static void test_obstacles(void)
         int slowest = 1 << 20;
         for (int i = 0; i < 60; i++) {
             run(&sim, (drive_t){ .x = side ? -1 : 1 }, 1);
-            double x = side ? 651.22 - inches(r->x) : inches(r->x);
-            if (x > 185 && x < 200 && abs(r->vx) < slowest)
-                slowest = abs(r->vx);
+            double x = side ? 651.22 - inches(r->body.x) : inches(r->body.x);
+            if (x > 185 && x < 200 && abs(r->body.vx) < slowest)
+                slowest = abs(r->body.vx);
         }
         assert(slowest / 2048.0 * SIM_STEPS_PER_SECOND < 108);
     }
@@ -169,12 +169,12 @@ static void test_hopper(void)
 
     r = place(&sim, 100, 25, 0); /* lowered, it drives through */
     run(&sim, (drive_t){ .x = 1 }, 50);
-    assert(inches(r->x) > 230);
+    assert(inches(r->body.x) > 230);
 
     r = place(&sim, 100, 25, 0);
     assert(sim_toggle_hopper(&sim) && sim_capacity(r) == 85);
     run(&sim, (drive_t){ .x = 1 }, 50);
-    assert(fabs(inches(r->x) - (180.11 - 17)) < 0.3);
+    assert(fabs(inches(r->body.x) - (180.11 - 17)) < 0.3);
 
     r->fuel = 51;
     assert(sim_hopper(&sim) == HOPPER_TOO_FULL && !sim_toggle_hopper(&sim));
@@ -329,7 +329,7 @@ static void test_shoot(void)
             r->fuel = 60;
             run(&sim, (drive_t){ .shoot = true }, 4 * SIM_STEPS_PER_SECOND);
             assert(abs(60 - r->fuel - 4 * 14) <= 1); /* 14 a second */
-            assert(r->heading == (angle_t)(77 * 65536 / 360)); /* the turret aims, not the robot */
+            assert(r->body.heading == (angle_t)(77 * 65536 / 360)); /* the turret aims, not the robot */
             run(&sim, (drive_t){ .shoot = true }, 400);
             assert(r->fuel == 0 && sim.match.score[side] == 60 && sim.match.score[!side] == 0);
             assert(count_fuel(&sim) == 60); /* and it all came back out */
@@ -366,14 +366,14 @@ static void test_chassis_aim(void)
             for (int i = 0; i < 200; i++) {
                 int before = r->fuel;
                 run(&sim, (drive_t){ .shoot = true }, 1);
-                double error = remainder(r->heading * M_PI / 32768 - aim, 2 * M_PI);
+                double error = remainder(r->body.heading * M_PI / 32768 - aim, 2 * M_PI);
                 assert(r->fuel == before || fabs(error) < 0.08);
             }
             assert(r->fuel == 0 && sim.match.score[side] == 20);
 
-            angle_t before = r->heading; /* the turn keys win over aiming */
+            angle_t before = r->body.heading; /* the turn keys win over aiming */
             run(&sim, (drive_t){ .shoot = true, .turn = degrees % 60 ? 1 : -1 }, 8);
-            int16_t turned = r->heading - before;
+            int16_t turned = r->body.heading - before;
             assert(degrees % 60 ? turned > 4000 : turned < -4000);
         }
     }
@@ -422,9 +422,9 @@ static void test_enabled(void)
         r->fuel = 8;
         sim.match.phase = phase;
         sim.match.steps_left = 3 * MATCH_STEPS_PER_SECOND;
-        int x = r->x;
+        int x = r->body.x;
         run(&sim, held, 20);
-        assert((r->x != x) == enabled && (r->fuel != 8) == enabled);
+        assert((r->body.x != x) == enabled && (r->fuel != 8) == enabled);
     }
 
     /* Skipped steps still run the clock. */
