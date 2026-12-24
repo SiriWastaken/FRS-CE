@@ -8,8 +8,11 @@
 
 typedef struct {
     const char *team;
+    const char *name;
+    const char *robot;
     uint8_t speed;       /* tenths of a ft/s */
     uint8_t accel;       /* ft/s2 */
+    uint8_t push;        /* lb. Shown only: there is nothing to push yet */
     uint8_t fire_rate;   /* fuel per second, at most 32 */
     uint8_t intake_rate; /* fuel per second */
     uint8_t capacity;    /* fuel */
