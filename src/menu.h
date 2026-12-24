@@ -9,7 +9,7 @@
 
 /* Screen flow and settings. No calculator headers here, so it also builds on a host computer. */
 
-typedef enum { SCREEN_HOME, SCREEN_ROBOTS, SCREEN_GAME, SCREEN_SETTINGS, SCREEN_ABOUT, SCREEN_QUIT } screen_t;
+typedef enum { SCREEN_HOME, SCREEN_ROBOTS, SCREEN_GAME, SCREEN_SETTINGS, SCREEN_ABOUT, SCREEN_TIMING, SCREEN_QUIT } screen_t;
 typedef enum { ACTION_NONE, ACTION_UP, ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT, ACTION_SELECT, ACTION_SECOND, ACTION_BACK,
                ACTION_ZOOM, ACTION_SPECIAL } action_t;
 

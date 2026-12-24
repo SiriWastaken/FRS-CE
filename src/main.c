@@ -5,6 +5,7 @@
 #include "menu.h"
 #include "render.h"
 #include "settings.h"
+#include "timing.h"
 
 #define STEP_TICKS (CLOCKS_PER_SEC / SIM_STEPS_PER_SECOND)
 #define MAX_STEPS 4 /* physics steps per frame. Past this the robot slows down, but the match clock keeps real time */
@@ -41,16 +42,20 @@ int main(void)
     render_app(&app);
     while (app.screen != SCREEN_QUIT) {
         clock_t start = clock();
+        timing_begin();
         bool redraw = menu_handle(&app, input_poll());
         if (app.screen == SCREEN_GAME) {
             const robot_t *robot = &app.sim.robot;
             redraw |= run_simulation(&app.sim, &last);
             view_follow(&app.view, robot->x >> 8, robot->y >> 8);
+            timing_mark(TIME_PHYSICS);
         } else {
             last = clock();
         }
         if (redraw) {
             render_app(&app);
+            if (app.screen == SCREEN_GAME)
+                timing_end(app.view.zoom);
             busy += clock() - start;
             if (++frames == 16) { /* an average reads better, and keeps the footer from changing every frame */
                 unsigned fps = 16L * CLOCKS_PER_SEC / (busy + 1);

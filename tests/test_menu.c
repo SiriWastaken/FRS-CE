@@ -31,9 +31,12 @@ int main(void)
     assert(!menu_handle(&app, ACTION_RIGHT));
     assert(menu_handle(&app, ACTION_SELECT) && app.alliance == ALLIANCE_BLUE);
 
-    /* Info screens ignore everything but BACK. */
+    /* Enter on the about screen opens the timings, and BACK returns to it. */
     app.screen = SCREEN_ABOUT;
-    assert(!menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_ABOUT);
+    assert(!menu_handle(&app, ACTION_LEFT) && app.screen == SCREEN_ABOUT);
+    assert(menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_TIMING);
+    assert(!menu_handle(&app, ACTION_SELECT));
+    assert(menu_handle(&app, ACTION_BACK) && app.screen == SCREEN_ABOUT);
 
     /* The field opens fully zoomed out and only it reacts to zoom. */
     assert(!menu_handle(&app, ACTION_ZOOM));

@@ -7,6 +7,7 @@
 
 #include "draw.h"
 #include "field.h"
+#include "timing.h"
 
 /* Colour of each element kind, blue then red. */
 static const uint8_t colors[][2] = {
@@ -540,6 +541,7 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     const bool changes_only = keep && frame->field && frame->key == key;
 
     gfx_Wait(); /* fuel is written straight to the buffer, which may still be on the screen */
+    timing_mark(TIME_WAIT);
     gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
     if (changes_only) {
         restore(frame->robot[0], frame->robot[1], frame->robot[2], frame->robot[3]);
@@ -550,8 +552,10 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     } else {
         draw_background(view, match);
     }
+    timing_mark(TIME_FIELD);
     if (view->zoom == 0)
         place_resting_fuel(view, fuel, changes_only);
+    timing_mark(TIME_FUEL);
     if (changes_only)
         draw_hub_openings(view);
     frame->field = keep;
@@ -559,11 +563,15 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     note_robot(view, &sim->robot, frame->robot);
     frame->moving = fuel->moving_count;
 
+    timing_mark(TIME_FIELD);
     draw_resting_fuel(view, fuel);
     draw_moving_fuel(view, fuel, false);
+    timing_mark(TIME_FUEL);
     draw_robot(view, &sim->robot);
     draw_elements(view, FIELD_RUNG, FIELD_TRENCH_ARM, match); /* overhead */
+    timing_mark(TIME_ROBOT);
     draw_moving_fuel(view, fuel, true);
+    timing_mark(TIME_FUEL);
     gfx_SetClipRegion(0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT);
 
     draw_hopper(sim, hopper);
@@ -573,5 +581,6 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
         draw_start_panel(sim->robot.spec);
     else if (match->phase == MATCH_DONE)
         draw_result_panel(sim);
+    timing_mark(TIME_BARS);
     back ^= 1;
 }

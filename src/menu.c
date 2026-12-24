@@ -56,7 +56,12 @@ bool menu_handle(app_t *app, action_t action)
         return handle_home(app, action);
 
     if (action == ACTION_BACK) {
-        app->screen = app->screen == SCREEN_GAME ? SCREEN_ROBOTS : SCREEN_HOME;
+        app->screen = app->screen == SCREEN_GAME ? SCREEN_ROBOTS : app->screen == SCREEN_TIMING ? SCREEN_ABOUT : SCREEN_HOME;
+        return true;
+    }
+
+    if (app->screen == SCREEN_ABOUT && action == ACTION_SELECT) {
+        app->screen = SCREEN_TIMING;
         return true;
     }
 

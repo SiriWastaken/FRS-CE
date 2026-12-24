@@ -5,6 +5,7 @@
 
 #include "draw.h"
 #include "render_field.h"
+#include "timing.h"
 
 #define VERSION "v0.8"
 #define MARGIN 14
@@ -175,7 +176,39 @@ static void draw_about(void)
     panel(MARGIN, 90, GFX_LCD_WIDTH - 2 * MARGIN, 116);
     for (uint8_t i = 0; i < sizeof lines / sizeof *lines; i++)
         text(lines[i], MARGIN + 10, 102 + i * 16, i ? C_METAL : C_INK, 1, 1);
-    draw_footer("Clear: Back");
+    draw_footer("Enter: Timings   Clear: Back");
+}
+
+/* Average milliseconds of each part of a frame since the program started, at each zoom. */
+static void draw_timing(void)
+{
+    static const char *const labels[TIME_PARTS] = { "Physics", "Screen wait", "Field", "Fuel", "Robot, overhead", "Bars" };
+    static const char *const zooms[] = { "1x", "2x", "4x" };
+    char value[16];
+
+    draw_header();
+    text("TIMINGS, ms", 90, 10, C_INK, 2, 2);
+    panel(MARGIN, 40, GFX_LCD_WIDTH - 2 * MARGIN, 172);
+    for (uint8_t i = 0; i < TIME_PARTS; i++)
+        text(labels[i], MARGIN + 10, 68 + i * 16, C_METAL, 1, 1);
+    text("Total", MARGIN + 10, 168, C_INK, 1, 1);
+    text("Frames", MARGIN + 10, 188, C_MUTED, 1, 1);
+    for (uint8_t zoom = 0; zoom < 3; zoom++) {
+        const int x = 150 + zoom * 52;
+        unsigned total = 0;
+        text(zooms[zoom], x, 50, C_GOLD, 1, 1);
+        for (uint8_t i = 0; i < TIME_PARTS; i++) {
+            unsigned part = timing_part(zoom, i);
+            total += part;
+            boot_sprintf(value, "%u.%u", part / 10u, part % 10u);
+            text(value, x, 68 + i * 16, C_INK, 1, 1);
+        }
+        boot_sprintf(value, "%u.%u", total / 10u, total % 10u);
+        text(value, x, 168, C_GREEN, 1, 1);
+        boot_sprintf(value, "%u", timing_frames(zoom));
+        text(value, x, 188, C_MUTED, 1, 1);
+    }
+    draw_footer("Play at each zoom first   Clear: Back");
 }
 
 void render_begin(void)
@@ -201,6 +234,7 @@ void render_app(const app_t *app)
     case SCREEN_GAME:     render_field(&app->view, &app->sim, app->fps); break;
     case SCREEN_SETTINGS: draw_settings(app); break;
     case SCREEN_ABOUT:    draw_about(); break;
+    case SCREEN_TIMING:   draw_timing(); break;
     case SCREEN_QUIT:     return;
     }
     gfx_SwapDraw();
