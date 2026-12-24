@@ -6,7 +6,7 @@
 #include "draw.h"
 #include "render_field.h"
 
-#define VERSION "v0.6"
+#define VERSION "v0.7"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
@@ -121,7 +121,10 @@ static void draw_robots(const app_t *app)
     stat_row(3, "Fire rate", value);
     boot_sprintf(value, "%u /s", (unsigned)spec->intake_rate);
     stat_row(4, "Intake", value);
-    boot_sprintf(value, "%u fuel", (unsigned)spec->capacity);
+    if (spec->hopper)
+        boot_sprintf(value, "%u-%u fuel", (unsigned)(spec->capacity - spec->hopper), (unsigned)spec->capacity);
+    else
+        boot_sprintf(value, "%u fuel", (unsigned)spec->capacity);
     stat_row(5, "Capacity", value);
     boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
     stat_row(6, "Shoot on move", value);
@@ -131,7 +134,7 @@ static void draw_robots(const app_t *app)
     stat_row(8, "Pass range", value);
     boot_sprintf(value, "%u x %u in *", (unsigned)spec->length, (unsigned)spec->width);
     stat_row(9, "Size", value);
-    stat_row(10, "Trench", spec->tall ? "Too tall *" : "Fits *");
+    stat_row(10, "Trench", spec->tall ? "Too tall *" : spec->hopper ? "Hopper down" : "Fits *");
     draw_footer("Up/Down: Robot  Enter: Play     * = estimate");
 }
 

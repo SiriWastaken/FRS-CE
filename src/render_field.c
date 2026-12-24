@@ -1,6 +1,7 @@
 #include "render_field.h"
 
 #include <graphx.h>
+#include <string.h>
 #include <ti/sprintf.h>
 
 #include "draw.h"
@@ -96,7 +97,27 @@ static void fill_body(const view_t *view, const box_t *pose, uint8_t color, int 
     gfx_FillTriangle(p[0][0], p[0][1], p[2][0], p[2][1], p[3][0], p[3][1]);
 }
 
-/* Alliance-coloured bumpers, green inside, and an arrow out of the front. */
+/* Team number in 3x5 digits, small enough to fit on a robot even at 1x. */
+static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
+{
+    static const uint16_t digits[10] = { /* rows from the top, 3 bits each */
+        075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
+    };
+    const uint8_t size = zoom + 1;
+    int x = cx - ((int)strlen(team) * 4 - 1) * size / 2;
+    const int y = cy - 5 * size / 2;
+
+    gfx_SetColor(C_BG);
+    for (; *team; team++, x += 4 * size) {
+        uint16_t bits = digits[*team - '0'];
+        for (int8_t row = 4; row >= 0; row--)
+            for (int8_t column = 2; column >= 0; column--, bits >>= 1)
+                if (bits & 1)
+                    gfx_FillRectangle(x + column * size, y + row * size, size, size);
+    }
+}
+
+/* Alliance-coloured bumpers, green inside (gold with the hopper up), an arrow out of the front, and the team number. */
 static void draw_robot(const view_t *view, const robot_t *robot)
 {
     const int hx = robot->spec->length * FIELD_UNITS(0.5), hy = robot->spec->width * FIELD_UNITS(0.5);
@@ -106,10 +127,11 @@ static void draw_robot(const view_t *view, const robot_t *robot)
     int p[3][2];
 
     fill_body(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, hx, hy);
-    fill_body(view, &pose, C_GREEN, hx - bumper, hy - bumper);
+    fill_body(view, &pose, robot->raised ? C_GOLD : C_GREEN, hx - bumper, hy - bumper);
     robot_points(view, &pose, arrow, p, 3);
     gfx_SetColor(C_INK);
     gfx_FillTriangle(p[0][0], p[0][1], p[1][0], p[1][1], p[2][0], p[2][1]);
+    draw_team(robot->spec->team, view->zoom, view_screen_x(view, pose.x), view_screen_y(view, pose.y));
 }
 
 /* One round sprite per zoom level. Fuel is 5.91 in across: 2.8, 5.7 and 11.3 pixels. */
@@ -216,27 +238,46 @@ static void draw_scoreboard(const view_t *view, const sim_t *sim, uint8_t fps)
     text_centered(buffer, VIEW_WIDTH / 2, 3, C_INK, 2, 2);
 
     draw_footer(robot->alliance == ALLIANCE_RED ? "Red" : "Blue");
-    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)robot->spec->capacity);
-    text(buffer, 60, 228, robot->fuel == robot->spec->capacity ? C_GOLD : C_INK, 1, 1);
+    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)sim_capacity(robot));
+    text(buffer, 60, 228, robot->fuel == sim_capacity(robot) ? C_GOLD : C_INK, 1, 1);
     text(phases[sim->match.phase], 156, 228, C_INK, 1, 1);
     boot_sprintf(buffer, "%u fps", (unsigned)fps);
     text(buffer, 238, 228, C_MUTED, 1, 1);
     text(zooms[view->zoom], 296, 228, C_MUTED, 1, 1);
 }
 
-static void draw_start_panel(void)
+/* Hopper state in the bottom left of the field, with the reason when the key would do nothing. */
+static void draw_hopper(const sim_t *sim)
+{
+    hopper_t state = sim_hopper(sim);
+    const char *label = state == HOPPER_TOO_FULL ? "Hopper up: too full to lower"
+                      : state == HOPPER_UNDER_TRENCH ? "Hopper down: under trench"
+                      : sim->robot.raised ? "Hopper up" : "Hopper down";
+    if (state == HOPPER_NONE)
+        return;
+    gfx_SetTextScale(1, 1);
+    fill(C_SURFACE, 0, VIEW_BOTTOM - 13, gfx_GetStringWidth(label) + 20, 13);
+    text(label, 14, VIEW_BOTTOM - 10, sim->robot.raised ? C_GOLD : C_INK, 1, 1);
+}
+
+static void draw_start_panel(const robot_spec_t *spec)
 {
     static const char *const lines[][2] = {
         { "Arrows", "Drive" },
         { "2nd / Mode", "Turn left / right" },
         { "Alpha (hold)", "Shoot, or pass" },
+        { "X,T,0,n", "Hopper up / down" },
         { "Zoom", "Change the view" },
         { "Clear", "Quit" },
     };
     panel(30, 44, 260, 156);
+    int y = 58;
     for (uint8_t i = 0; i < sizeof lines / sizeof *lines; i++) {
-        text(lines[i][0], 44, 60 + i * 20, C_GOLD, 1, 1);
-        text(lines[i][1], 150, 60 + i * 20, C_INK, 1, 1);
+        if (i == 3 && !spec->hopper)
+            continue;
+        text(lines[i][0], 44, y, C_GOLD, 1, 1);
+        text(lines[i][1], 150, y, C_INK, 1, 1);
+        y += 19;
     }
     text_centered("Enter: Start the match", VIEW_WIDTH / 2, 178, C_GREEN, 1, 1);
 }
@@ -270,9 +311,10 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     draw_moving_fuel(view, fuel, true);
     gfx_SetClipRegion(0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT);
 
+    draw_hopper(sim);
     draw_scoreboard(view, sim, fps);
     if (match->phase == MATCH_READY)
-        draw_start_panel();
+        draw_start_panel(sim->robot.spec);
     else if (match->phase == MATCH_DONE)
         draw_result_panel(sim);
 }
