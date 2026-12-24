@@ -24,7 +24,7 @@ static void add_ground(fuel_t *fuel, int x, int y)
     fuel->ground[fuel->ground_count++] = (fuel_ground_t){ x, y };
 }
 
-/* Adds a block of fuel centred on a point, slightly out of line as real staging is. */
+/* Adds a block of fuel centred on a point, slightly out of line as on a real field. */
 static void add_block(fuel_t *fuel, int cx, int cy, uint8_t columns, uint8_t rows)
 {
     const int pitch = FIELD_UNITS(5.91);

@@ -206,11 +206,11 @@ static void test_intake(void)
     for (int backwards = 0; backwards < 2; backwards++) {
         begin(&sim, ALLIANCE_BLUE);
         fuel_reset(&sim.fuel);
-        int staged = sim.fuel.ground_count;
+        int placed = sim.fuel.ground_count;
         robot_t *r = place(&sim, 250, 110, backwards ? 180 : 0);
         run(&sim, (drive_t){ .x = 1 }, 34);
         assert(backwards ? r->fuel == 0 : r->fuel > 35 && r->fuel <= 34 * 50 / 32 + 2); /* front only, 50 a second */
-        assert(sim.fuel.ground_count == staged - r->fuel);
+        assert(sim.fuel.ground_count == placed - r->fuel);
         /* Whatever was not taken has been pushed out of the robot. */
         box_t b = box(r);
         for (int i = 0; i < sim.fuel.ground_count; i++)

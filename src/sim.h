@@ -45,10 +45,10 @@ typedef struct {
     bool shoot; /* fire the turret: at the hub from the alliance zone, a pass from anywhere else */
 } drive_t;
 
-/* Stages the field and puts the robot at its start. */
+/* Lays out the field and puts the robot at its start. */
 void sim_reset(sim_t *sim, alliance_t alliance);
 
-/* Starts the match from the staged field. */
+/* Starts the match from the starting layout. */
 void sim_start(sim_t *sim);
 
 /* Advances one step. Returns true if there is something new to draw. */

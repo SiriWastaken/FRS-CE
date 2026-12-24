@@ -33,7 +33,7 @@ typedef struct {
     uint16_t seed;
 } fuel_t;
 
-/* Stages the neutral zone, less the 8 preloaded in the robot, and the depots. */
+/* Lays out the neutral zone, less the 8 preloaded in the robot, and the depots. */
 void fuel_reset(fuel_t *fuel);
 
 /* Pseudo-random number in [0, limit). */

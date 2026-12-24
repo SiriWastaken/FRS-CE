@@ -2,9 +2,9 @@
 
 A native C take on the [FRS Simulator](https://frsim.com) for the TI-84 Plus CE family, targeting the 2026 FRC game REBUILT. Runs offline on the calculator. Unofficial.
 
-**Status: Stage 4, single player (v0.5).** You drive one robot through a full match. Tower climbing and penalties are missing. Confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
+**Status: v0.5, single player.** You drive one robot through a full match. Tower climbing and penalties are missing. Confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
 
-![Layout preview](docs/stage4-preview.png)
+![Layout preview](docs/preview.png)
 
 The picture is a computer-side preview: the real drawing code run through a stand-in for graphx. It is not a calculator screenshot. Its fps figure is a placeholder.
 
@@ -24,7 +24,7 @@ The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own
 ## Put it on the calculator
 
 1. Check the OS version: `2nd`, `+`, `1`.
-2. In TI Connect CE, send the C libraries (`clibs.8xg`) and `bin/FRSCE.8xp` (built with `make NAME=FRSCE`).
+2. In TI Connect CE, send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and `FRSCE.8xp`, from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) or built with `make NAME=FRSCE`.
    The program needs GRAPHX 14, KEYPADC 2 and FILEIOC 8 or newer.
    The default `FRS-CE.8xp` is the same program, but the hyphen may stop it launching anywhere except a shell.
 3. Launch it. FRS-CE opens on its home screen.
