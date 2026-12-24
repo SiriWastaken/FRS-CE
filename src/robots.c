@@ -70,4 +70,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "2046", "Bear Metal", "Bearricade Mk.II",
       .speed = 144, .accel = 29, .push = 130, .fire_rate = 24, .intake_rate = 40, .capacity = 75, .moving_hits = 4,
       .pass_range = 30, .turret = false, .length = 28, .width = 38, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "498", "The Cobra Commanders", "Wild Weasel",
+      .speed = 150, .accel = 30, .push = 125, .fire_rate = 25, .intake_rate = 32, .capacity = 75, .moving_hits = 4,
+      .pass_range = 30, .turret = false, .length = 35, .width = 29, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
