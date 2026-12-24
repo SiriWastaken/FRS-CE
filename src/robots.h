@@ -28,7 +28,7 @@ typedef struct {
 #define GUESS_AIM  1
 #define GUESS_PASS 2
 
-#define ROBOT_COUNT 1
+#define ROBOT_COUNT 2
 
 extern const robot_spec_t robots[ROBOT_COUNT];
 
