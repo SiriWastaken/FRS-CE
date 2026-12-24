@@ -184,8 +184,11 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     bool aimed = drive->shoot, at_hub = false;
     if (drive->shoot) {
         at_hub = find_target(robot, &dx, &dy);
-        if (!spec->turret)
-            spin = aim_spin(robot, dx, dy, &aimed);
+        if (!spec->turret) {
+            int auto_spin = aim_spin(robot, dx, dy, &aimed);
+            if (!drive->turn) /* the turn keys always win */
+                spin = auto_spin;
+        }
     }
     robot->shot_wait = robot->shot_wait > spec->fire_rate ? robot->shot_wait - spec->fire_rate : 0;
     if (robot->shot_wait < spec->fire_rate && aimed && robot->fuel)

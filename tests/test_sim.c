@@ -351,11 +351,16 @@ static void test_chassis_aim(void)
             double aim = atan2(158.8 - 60, 182.1 - 90) + side * M_PI;
             for (int i = 0; i < 200; i++) {
                 int before = r->fuel;
-                run(&sim, (drive_t){ .shoot = true, .turn = 1 }, 1);
+                run(&sim, (drive_t){ .shoot = true }, 1);
                 double error = remainder(r->heading * M_PI / 32768 - aim, 2 * M_PI);
                 assert(r->fuel == before || fabs(error) < 0.08);
             }
             assert(r->fuel == 0 && sim.match.score[side] == 20);
+
+            angle_t before = r->heading; /* the turn keys win over aiming */
+            run(&sim, (drive_t){ .shoot = true, .turn = degrees % 60 ? 1 : -1 }, 8);
+            int16_t turned = r->heading - before;
+            assert(degrees % 60 ? turned > 4000 : turned < -4000);
         }
     }
 }
