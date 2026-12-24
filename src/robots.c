@@ -22,4 +22,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "7769", "The CREW", "CHUNK",
       .speed = 144, .accel = 29, .push = 130, .fire_rate = 16, .intake_rate = 40, .capacity = 75, .moving_hits = 20,
       .pass_range = 30, .turret = false, .length = 32, .width = 37, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "4946", "The Alpha Dogs", "MOTO MOTO",
+      .speed = 144, .accel = 29, .push = 130, .fire_rate = 15, .intake_rate = 30, .capacity = 100, .moving_hits = 46,
+      .pass_range = 30, .turret = false, .length = 36, .width = 33, .tall = true, .guesses = GUESS_AIM | GUESS_PASS },
 };
