@@ -40,4 +40,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "2481", "Roboteers", "Clyde",
       .speed = 141, .accel = 24, .push = 152, .fire_rate = 20, .intake_rate = 40, .capacity = 115, .moving_hits = 0,
       .pass_range = 30, .turret = false, .length = 39, .width = 30, .tall = true, .guesses = GUESS_AIM | GUESS_PASS },
+    { "9999", "West Coast Products", "Competitive Concept",
+      .speed = 144, .accel = 34, .push = 109, .fire_rate = 10, .intake_rate = 18, .capacity = 45, .moving_hits = 0,
+      .pass_range = 30, .turret = false, .length = 29, .width = 29, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
