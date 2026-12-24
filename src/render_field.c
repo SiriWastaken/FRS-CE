@@ -86,15 +86,43 @@ static void robot_points(const view_t *view, const box_t *pose, const int points
     }
 }
 
-/* Fills a rectangle centred on the robot, given its half size. */
-static void fill_body(const view_t *view, const box_t *pose, uint8_t color, int hx, int hy)
+#define MAX_CORNERS 8
+
+/* Fills a convex shape given in the robot's own frame. */
+static void fill_shape(const view_t *view, const box_t *pose, uint8_t color, const int corners[][2], uint8_t count)
 {
-    const int corners[4][2] = { { -hx, -hy }, { hx, -hy }, { hx, hy }, { -hx, hy } };
-    int p[4][2];
-    robot_points(view, pose, corners, p, 4);
+    int p[MAX_CORNERS][2];
+    robot_points(view, pose, corners, p, count);
     gfx_SetColor(color);
-    gfx_FillTriangle(p[0][0], p[0][1], p[1][0], p[1][1], p[2][0], p[2][1]);
-    gfx_FillTriangle(p[0][0], p[0][1], p[2][0], p[2][1], p[3][0], p[3][1]);
+    for (uint8_t i = 2; i < count; i++)
+        gfx_FillTriangle(p[0][0], p[0][1], p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]);
+}
+
+static void fill_bar(const view_t *view, const box_t *pose, uint8_t color, int x0, int x1, int half_width)
+{
+    const int corners[4][2] = { { x0, -half_width }, { x1, -half_width }, { x1, half_width }, { x0, half_width } };
+    fill_shape(view, pose, color, corners, 4);
+}
+
+/* Fills the robot's outline. ponytail: looks only. Collisions still use the full rectangle. */
+static void fill_body(const view_t *view, const box_t *pose, uint8_t color, uint8_t shape, int hx, int hy)
+{
+    if (shape == SHAPE_CHAMFERED) {
+        const int cut = FIELD_UNITS(6);
+        const int corners[6][2] = {
+            { hx, -hy }, { hx, hy }, { cut - hx, hy }, { -hx, hy - cut }, { -hx, cut - hy }, { cut - hx, -hy },
+        };
+        fill_shape(view, pose, color, corners, 6);
+    } else if (shape == SHAPE_ROUND) {
+        const int x = hy - hx, a = hy * 3 / 8, b = hy * 7 / 10, c = hy * 15 / 16, front = hy * 7 / 8;
+        const int corners[8][2] = {
+            { hx, -front }, { hx, front }, { x, hy }, { x - b, b }, { x - c, a },
+            { x - c, -a }, { x - b, -b }, { x, -hy },
+        };
+        fill_shape(view, pose, color, corners, 8);
+    } else {
+        fill_bar(view, pose, color, -hx, hx, hy);
+    }
 }
 
 /* Team number in 3x5 digits, small enough to fit on a robot even at 1x. */
@@ -119,21 +147,32 @@ static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
     }
 }
 
-/* Alliance-coloured bumpers, green inside (gold with the hopper up), an arrow out of the front, and the team number. */
+/* Alliance-coloured bumpers, green inside (gold with the hopper up), the intake and an arrow at the front,
+   the shooter at the rear (a disc for a turret, a bar for a fixed drum), and the team number. */
 static void draw_robot(const view_t *view, const robot_t *robot)
 {
-    const int hx = robot->spec->length * FIELD_UNITS(0.5), hy = robot->spec->width * FIELD_UNITS(0.5);
-    const int bumper = FIELD_UNITS(3.5);
-    const int arrow[3][2] = { { hx, -FIELD_UNITS(12) }, { hx, FIELD_UNITS(12) }, { hx + FIELD_UNITS(14), 0 } };
+    const robot_spec_t *spec = robot->spec;
+    const int hx = spec->length * FIELD_UNITS(0.5), hy = spec->width * FIELD_UNITS(0.5);
+    const int in_x = hx - FIELD_UNITS(3.5), in_y = hy - FIELD_UNITS(3.5); /* inside the bumpers */
+    const int intake = hx + FIELD_UNITS(9); /* teams that publish it reach 8 to 12 in past the bumper */
+    const int arrow[3][2] = { { hx, -FIELD_UNITS(8) }, { hx, FIELD_UNITS(8) }, { intake + FIELD_UNITS(6), 0 } };
     const box_t pose = { robot->x >> 8, robot->y >> 8, 0, 0, trig_cos(robot->heading), trig_sin(robot->heading) };
-    int p[3][2];
 
-    fill_body(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, hx, hy);
-    fill_body(view, &pose, robot->raised ? C_GOLD : C_GREEN, hx - bumper, hy - bumper);
-    robot_points(view, &pose, arrow, p, 3);
-    gfx_SetColor(C_INK);
-    gfx_FillTriangle(p[0][0], p[0][1], p[1][0], p[1][1], p[2][0], p[2][1]);
-    draw_team(robot->spec->team, view->zoom, view_screen_x(view, pose.x), view_screen_y(view, pose.y));
+    fill_bar(view, &pose, C_METAL, hx, intake, in_y);
+    fill_bar(view, &pose, C_LINE, hx, intake - FIELD_UNITS(3), in_y - FIELD_UNITS(2));
+    fill_body(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, spec->shape, hx, hy);
+    fill_body(view, &pose, robot->raised ? C_GOLD : C_GREEN, spec->shape, in_x, in_y);
+    if (spec->turret) {
+        const int centre[1][2] = { { FIELD_UNITS(6) - in_x, 0 } };
+        int p[1][2];
+        robot_points(view, &pose, centre, p, 1);
+        gfx_SetColor(C_DISC);
+        gfx_FillCircle(p[0][0], p[0][1], 3 << view->zoom);
+    } else {
+        fill_bar(view, &pose, C_DISC, FIELD_UNITS(1) - in_x, FIELD_UNITS(5) - in_x, in_y - FIELD_UNITS(2));
+    }
+    fill_shape(view, &pose, C_INK, arrow, 3);
+    draw_team(spec->team, view->zoom, view_screen_x(view, pose.x), view_screen_y(view, pose.y));
 }
 
 /* One round sprite per zoom level. Fuel is 5.91 in across: 2.8, 5.7 and 11.3 pixels. */
