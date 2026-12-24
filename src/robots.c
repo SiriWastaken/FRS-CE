@@ -67,4 +67,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "359", "Hawaiian Kids", "Poi Pounder XXVII",
       .speed = 144, .accel = 29, .push = 100, .fire_rate = 12, .intake_rate = 30, .capacity = 65, .moving_hits = 57,
       .pass_range = 30, .turret = false, .length = 30, .width = 33, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "2046", "Bear Metal", "Bearricade Mk.II",
+      .speed = 144, .accel = 29, .push = 130, .fire_rate = 24, .intake_rate = 40, .capacity = 75, .moving_hits = 4,
+      .pass_range = 30, .turret = false, .length = 28, .width = 38, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
