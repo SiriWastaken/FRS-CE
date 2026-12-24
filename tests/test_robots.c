@@ -14,6 +14,7 @@ int main(void)
         assert(r->fire_rate && r->fire_rate <= SIM_STEPS_PER_SECOND);
         /* R104: a frame perimeter of at most 110 in, without 3.5 in of bumper on each side. */
         assert(2 * (r->length - 7 + r->width - 7) <= 110);
+        assert(r->hopper < r->capacity && !(r->hopper && r->tall));
         for (int j = 0; j < i; j++) {
             assert(strcmp(r->team, robots[j].team));
             assert(r->length != robots[j].length || r->width != robots[j].width);

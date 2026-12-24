@@ -25,6 +25,7 @@ typedef struct {
     int spin; /* angle per step */
     alliance_t alliance;
     uint8_t fuel;     /* held */
+    bool raised;      /* the hopper is up: more room, but too tall for the trench */
     uint8_t shot_wait;   /* counts down to the next shot, in 1/SIM_STEPS_PER_SECOND of a fuel */
     uint8_t intake_room; /* fuel it can take in now, in the same unit */
 } robot_t;
@@ -52,6 +53,17 @@ void sim_start(sim_t *sim);
 
 /* Advances one step. Returns true if there is something new to draw. */
 bool sim_step(sim_t *sim, const drive_t *drive);
+
+/* Fuel the robot can hold with its hopper as it is now. */
+uint8_t sim_capacity(const robot_t *robot);
+
+typedef enum { HOPPER_NONE, HOPPER_FREE, HOPPER_TOO_FULL, HOPPER_UNDER_TRENCH } hopper_t;
+
+/* Whether the hopper can move now, and if not, why. */
+hopper_t sim_hopper(const sim_t *sim);
+
+/* Raises or lowers the hopper. Returns true if it moved. */
+bool sim_toggle_hopper(sim_t *sim);
 
 /* Runs only the match clock for one step, to keep real time when drawing is slow. */
 void sim_skip(sim_t *sim);

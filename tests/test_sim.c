@@ -153,6 +153,46 @@ static void test_obstacles(void)
     }
 }
 
+/* A raised hopper holds more but does not fit the trench. It cannot move while full or under the arm. */
+static void test_hopper(void)
+{
+    static sim_t sim;
+    robot_spec_t spec = tester;
+    begin(&sim, ALLIANCE_BLUE);
+    assert(sim_hopper(&sim) == HOPPER_NONE && !sim_toggle_hopper(&sim));
+
+    spec.capacity = 85;
+    spec.hopper = 35;
+    sim.robot.spec = &spec;
+    robot_t *r = place(&sim, 182, 25, 0);
+    assert(sim_capacity(r) == 50 && sim_hopper(&sim) == HOPPER_UNDER_TRENCH && !sim_toggle_hopper(&sim));
+
+    r = place(&sim, 100, 25, 0); /* lowered, it drives through */
+    run(&sim, (drive_t){ .x = 1 }, 50);
+    assert(inches(r->x) > 230);
+
+    r = place(&sim, 100, 25, 0);
+    assert(sim_toggle_hopper(&sim) && sim_capacity(r) == 85);
+    run(&sim, (drive_t){ .x = 1 }, 50);
+    assert(fabs(inches(r->x) - (180.11 - 17)) < 0.3);
+
+    r->fuel = 51;
+    assert(sim_hopper(&sim) == HOPPER_TOO_FULL && !sim_toggle_hopper(&sim));
+    r->fuel = 50;
+    assert(sim_toggle_hopper(&sim) && !r->raised);
+
+    sim.match.phase = MATCH_PAUSE; /* disabled */
+    assert(!sim_toggle_hopper(&sim));
+
+    begin(&sim, ALLIANCE_BLUE); /* intake stops at the lowered limit */
+    fuel_reset(&sim.fuel);
+    sim.robot.spec = &spec;
+    r = place(&sim, 250, 110, 0);
+    r->fuel = 45;
+    run(&sim, (drive_t){ .x = 1 }, 34);
+    assert(r->fuel == 50);
+}
+
 /* The solver must hold up against anything the keys can do, for any shape of robot. */
 static void test_random_driving(void)
 {
@@ -409,6 +449,7 @@ int main(void)
     test_start();
     test_drive();
     test_obstacles();
+    test_hopper();
     test_random_driving();
     puts("sim tests passed");
     return 0;

@@ -223,6 +223,35 @@ static void collide_solid(robot_t *robot, const box_t *solid)
         add_velocity(robot, &hit, -closing);
 }
 
+uint8_t sim_capacity(const robot_t *robot)
+{
+    return robot->raised ? robot->spec->capacity : robot->spec->capacity - robot->spec->hopper;
+}
+
+hopper_t sim_hopper(const sim_t *sim)
+{
+    const robot_t *robot = &sim->robot;
+    const box_t box = robot_box(robot);
+    contact_t hit;
+
+    if (!robot->spec->hopper)
+        return HOPPER_NONE;
+    if (robot->raised)
+        return robot->fuel > robot->spec->capacity - robot->spec->hopper ? HOPPER_TOO_FULL : HOPPER_FREE;
+    for (uint8_t i = FUEL_SOLIDS; i < SIM_SOLIDS; i++)
+        if (boxes_collide(&box, &sim->solids[i], &hit))
+            return HOPPER_UNDER_TRENCH;
+    return HOPPER_FREE;
+}
+
+bool sim_toggle_hopper(sim_t *sim)
+{
+    if (!match_enabled(&sim->match) || sim_hopper(sim) != HOPPER_FREE)
+        return false;
+    sim->robot.raised = !sim->robot.raised;
+    return true;
+}
+
 /* Keeps one axis inside the field walls. */
 static void clamp_axis(int *position, int *velocity, int extent, int size)
 {
@@ -249,7 +278,7 @@ static void collide_walls(robot_t *robot)
 static void collect_fuel(sim_t *sim, robot_t *robot, bool moved)
 {
     box_t box = robot_box(robot);
-    uint8_t room = robot->spec->capacity - robot->fuel;
+    uint8_t room = sim_capacity(robot) - robot->fuel;
 
     robot->intake_room += robot->spec->intake_rate;
     if (robot->intake_room > 3 * SIM_STEPS_PER_SECOND - 1)
@@ -264,7 +293,7 @@ static void collect_fuel(sim_t *sim, robot_t *robot, bool moved)
     bool red = robot->alliance == ALLIANCE_RED;
     int from_wall = red ? FIELD_LENGTH - box.x : box.x;
     int across = (red ? FIELD_WIDTH - box.y : box.y) - FIELD_UNITS(26.22);
-    if (sim->tick % 4 == 0 && sim->chute[robot->alliance] && robot->fuel < robot->spec->capacity &&
+    if (sim->tick % 4 == 0 && sim->chute[robot->alliance] && robot->fuel < sim_capacity(robot) &&
         from_wall < box_reach(&box) && abs(across) < FIELD_UNITS(16)) {
         sim->chute[robot->alliance]--;
         robot->fuel++;
@@ -276,7 +305,7 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     static const drive_t stop;
     match_t *match = &sim->match;
     robot_t *robot = &sim->robot;
-    const uint8_t solids = robot->spec->tall ? SIM_SOLIDS : FUEL_SOLIDS;
+    const uint8_t solids = robot->spec->tall || robot->raised ? SIM_SOLIDS : FUEL_SOLIDS;
 
     if (match->phase == MATCH_READY || match->phase == MATCH_DONE)
         return false;
