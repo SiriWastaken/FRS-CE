@@ -61,4 +61,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "6328", "Mechanical Advantage", "DARWIN",
       .speed = 141, .accel = 28, .push = 131, .fire_rate = 16, .intake_rate = 35, .capacity = 80, .moving_hits = 49,
       .pass_range = 30, .turret = false, .length = 34, .width = 34, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "125", "NUTRONs", "FLUX",
+      .speed = 151, .accel = 29, .push = 127, .fire_rate = 12, .intake_rate = 35, .capacity = 70, .moving_hits = 70,
+      .pass_range = 30, .turret = true, .length = 33, .width = 30, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
