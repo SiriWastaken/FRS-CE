@@ -17,6 +17,7 @@
 typedef struct {
     int x, y; /* field point at the middle of the viewport */
     uint8_t zoom;
+    int left, top; /* pixels from the field origin to the left of the screen, and up to the top of it */
 } view_t;
 
 /* Whole field visible. */
@@ -25,12 +26,16 @@ void view_reset(view_t *view);
 /* Next zoom level: 1x, 2x, 4x, then 1x again. */
 void view_zoom(view_t *view);
 
-/* Centres on a field point, as far as the field edges allow. */
+/* Keeps a field point in view. The camera stands still until the point nears an edge, then jumps ahead of it:
+   while it stands still only what changed has to be drawn. */
 void view_follow(view_t *view, int x, int y);
 
-/* Pixels from the field origin at this zoom. Rounded before the camera is subtracted, so everything
-   scrolls together and a result can be reused while the zoom stays the same. */
+/* Pixels from the field origin at this zoom. Rounded before the camera is subtracted, so nothing shifts by
+   a pixel against anything else when the camera moves. */
 int view_pixels(const view_t *view, int units);
+
+/* Length in pixels, rounded to the nearest. */
+int view_length(const view_t *view, int units);
 
 int view_screen_x(const view_t *view, int x);
 int view_screen_y(const view_t *view, int y);

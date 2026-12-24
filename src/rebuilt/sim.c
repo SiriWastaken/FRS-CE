@@ -37,7 +37,6 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
     sim->chute[0] = sim->chute[1] = CHUTE_FUEL;
     sim->tick = 0;
     sim->match = (match_t){ .phase = MATCH_READY };
-    fuel_reset(&sim->fuel);
 
     box_t *solid = sim->solids;
     for (uint8_t i = 0; i < FIELD_ELEMENT_COUNT; i++) {
@@ -53,6 +52,7 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
             *solid++ = (box_t){ (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2, 256, 0 };
         }
     }
+    fuel_reset(&sim->fuel, sim->solids);
 }
 
 void sim_start(sim_t *sim)

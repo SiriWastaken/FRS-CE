@@ -60,7 +60,7 @@ static void test_view(void)
     view_follow(&view, 0, 0);
     assert(view.x == FIELD_LENGTH / 2 && view.y == FIELD_WIDTH / 2);
 
-    /* Zoomed in, every corner can be brought into view, and mid-field is centred. */
+    /* Zoomed in, every corner can be brought into view, and a robot stays in it. */
     while (view.zoom < VIEW_ZOOM_MAX) {
         view_zoom(&view);
         for (int corner = 0; corner < 4; corner++) {
@@ -69,8 +69,29 @@ static void test_view(void)
             int x = view_screen_x(&view, cx), y = view_screen_y(&view, cy);
             assert(x > 0 && x < VIEW_WIDTH && y > VIEW_TOP && y < VIEW_BOTTOM);
         }
-        view_follow(&view, FIELD_LENGTH / 2, FIELD_WIDTH / 2);
-        assert(view_screen_x(&view, FIELD_LENGTH / 2) == VIEW_WIDTH / 2);
+        /* A robot that drives about stays at least 30 in inside the view, or as far as the field edge allows,
+           and the camera moves only now and then. */
+        int x = FIELD_LENGTH / 2, y = FIELD_WIDTH / 2, dx = 0, dy = 0, moves = 0;
+        const int margin = view_pixels(&view, FIELD_UNITS(30)) - 1;
+        view_follow(&view, x, y);
+        for (int i = 0; i < 20000; i++) {
+            if (rand() % 25 == 0)
+                dx = (rand() % 3 - 1) * 88, dy = (rand() % 3 - 1) * 88; /* 14 ft/s */
+            if (x + dx > 136 && x + dx < FIELD_LENGTH - 136)
+                x += dx;
+            if (y + dy > 136 && y + dy < FIELD_WIDTH - 136)
+                y += dy;
+            const view_t before = view;
+            view_follow(&view, x, y);
+            moves += view.x != before.x || view.y != before.y;
+            int sx = view_screen_x(&view, x), sy = view_screen_y(&view, y);
+            assert(sx >= margin || view_screen_x(&view, 0) >= 0);
+            assert(sx <= VIEW_WIDTH - margin || view_screen_x(&view, FIELD_LENGTH) <= VIEW_WIDTH);
+            assert(sy >= VIEW_TOP + margin || view_screen_y(&view, FIELD_WIDTH) >= VIEW_TOP);
+            assert(sy <= VIEW_BOTTOM - margin || view_screen_y(&view, 0) <= VIEW_BOTTOM);
+        }
+        printf("  zoom %d: the camera moves on %d%% of steps\n", view.zoom, moves / 200);
+        assert(moves < 20000 / 4);
     }
     assert(view.zoom == VIEW_ZOOM_MAX);
 

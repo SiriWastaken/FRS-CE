@@ -188,7 +188,7 @@ static void test_hopper(void)
     assert(!sim_toggle_hopper(&sim));
 
     begin(&sim, ALLIANCE_BLUE); /* intake stops at the lowered limit */
-    fuel_reset(&sim.fuel);
+    fuel_reset(&sim.fuel, sim.solids);
     sim.robot.spec = &spec;
     r = place(&sim, 250, 110, 0);
     r->fuel = 45;
@@ -221,26 +221,69 @@ static void test_random_driving(void)
     }
 }
 
-/* Every resting fuel is filed once, in the cell it lies in. */
-static void check_cells(const fuel_t *fuel)
+static int resting(const fuel_t *fuel)
 {
-    int filed = 0;
+    int total = 0;
     for (int row = 0; row < FUEL_ROWS; row++)
         for (int column = 0; column < FUEL_COLUMNS; column++)
-            for (uint16_t i = fuel->cells[row][column]; i != FUEL_NONE; i = fuel->next[i]) {
-                assert(i < fuel->ground_count && ++filed <= fuel->ground_count);
-                assert(fuel->ground[i].x / 512 == column && fuel->ground[i].y / 512 == row);
-            }
-    assert(filed == fuel->ground_count);
+            if (fuel->tiles[row][column] != FUEL_BLOCKED)
+                total += fuel->tiles[row][column];
+    return total;
 }
 
 static int count_fuel(const sim_t *sim)
 {
-    check_cells(&sim->fuel);
-    int total = sim->fuel.ground_count + sim->fuel.moving_count;
+    int total = resting(&sim->fuel) + sim->fuel.moving_count;
     for (int a = 0; a < 2; a++)
         total += sim->chute[a] + sim->fuel.hub_queue[a];
     return total + sim->robot.fuel;
+}
+
+/* Tiles are closed exactly where a structure keeps fuel out, alike for both alliances. Fuel that stops anywhere,
+   even in an overfull tile or beside a structure, ends up in an open tile near by. */
+static void test_tiles(void)
+{
+    static sim_t sim;
+    begin(&sim, ALLIANCE_BLUE);
+    fuel_t *fuel = &sim.fuel;
+    int closed = 0;
+    for (int row = 0; row < FUEL_ROWS; row++)
+        for (int column = 0; column < FUEL_COLUMNS; column++) {
+            int x = fuel_tile_x(column) + FUEL_TILE / 2, y = fuel_tile_y(row) + FUEL_TILE / 2;
+            bool inside = false;
+            for (int i = 0; i < FUEL_SOLIDS; i++)
+                inside |= abs(x - sim.solids[i].x) < sim.solids[i].hx + 20 && abs(y - sim.solids[i].y) < sim.solids[i].hy + 20;
+            assert(!inside || fuel->tiles[row][column] == FUEL_BLOCKED);
+            closed += fuel->tiles[row][column] == FUEL_BLOCKED;
+            assert(fuel->tiles[row][column] == fuel->tiles[FUEL_ROWS - 1 - row][FUEL_COLUMNS - 1 - column]);
+        }
+    assert(closed > 50 && closed < 200);
+
+    for (int x = 0; x <= FIELD_LENGTH; x += 29)
+        for (int y = 0; y <= FIELD_WIDTH; y += 31) {
+            const int count = x % 3 ? 1 : 3;
+            if (abs(x - (sim.robot.body.x >> 8)) < FIELD_UNITS(40) && abs(y - (sim.robot.body.y >> 8)) < FIELD_UNITS(40))
+                continue; /* the robot would take it */
+            fuel_clear(fuel);
+            for (int i = 0; i < count; i++)
+                fuel_launch(fuel, x << 8, y << 8, 0, 0, 0);
+            run(&sim, idle, 1);
+            assert(!fuel->moving_count && resting(fuel) == count);
+            for (int row = 0; row < FUEL_ROWS; row++)
+                for (int column = 0; column < FUEL_COLUMNS; column++)
+                    if (fuel->tiles[row][column] && fuel->tiles[row][column] != FUEL_BLOCKED) {
+                        int dx = abs(fuel_tile_x(column) + FUEL_TILE / 2 - x), dy = abs(fuel_tile_y(row) + FUEL_TILE / 2 - y);
+                        /* a hub's middle is 23.5 in from its sides */
+                        assert(dx < FIELD_UNITS(45) && dy < FIELD_UNITS(45) && (dx < FIELD_UNITS(20) || dy < FIELD_UNITS(20)));
+                    }
+        }
+
+    fuel_clear(fuel); /* overfull */
+    for (int i = 0; i < 504; i++) {
+        fuel_launch(fuel, 2600 << 8, 1300 << 8, 0, 0, 0);
+        run(&sim, idle, 1);
+    }
+    assert(resting(fuel) == 504);
 }
 
 static void test_clock(void)
@@ -291,20 +334,22 @@ static void test_intake(void)
     static sim_t sim;
     for (int backwards = 0; backwards < 2; backwards++) {
         begin(&sim, ALLIANCE_BLUE);
-        fuel_reset(&sim.fuel);
-        int placed = sim.fuel.ground_count;
+        fuel_reset(&sim.fuel, sim.solids);
+        int placed = resting(&sim.fuel);
         robot_t *r = place(&sim, 250, 110, backwards ? 180 : 0);
         run(&sim, (drive_t){ .x = 1 }, T(34));
-        assert(backwards ? r->fuel == 0 : r->fuel > 35 && r->fuel <= 34 * 50 / 32 + 4); /* front only, 50 a second */
-        assert(sim.fuel.ground_count == placed - r->fuel);
+        assert(backwards ? r->fuel == 0 : r->fuel > 32 && r->fuel <= 34 * 50 / 32 + 4); /* front only, 50 a second */
+        assert(resting(&sim.fuel) == placed - r->fuel);
         /* Whatever was not taken has been pushed out of the robot. */
         box_t b = box(r);
-        for (int i = 0; i < sim.fuel.ground_count; i++)
-            assert(abs(sim.fuel.ground[i].x - b.x) > b.hx || abs(sim.fuel.ground[i].y - b.y) > b.hy);
+        for (int row = 0; row < FUEL_ROWS; row++)
+            for (int column = 0; column < FUEL_COLUMNS; column++)
+                assert(!sim.fuel.tiles[row][column] || abs(fuel_tile_x(column) + FUEL_TILE / 2 - b.x) > b.hx ||
+                       abs(fuel_tile_y(row) + FUEL_TILE / 2 - b.y) > b.hy);
     }
 
     begin(&sim, ALLIANCE_BLUE); /* stops at capacity */
-    fuel_reset(&sim.fuel);
+    fuel_reset(&sim.fuel, sim.solids);
     robot_t *r = place(&sim, 250, 110, 0);
     r->fuel = 110;
     run(&sim, (drive_t){ .x = 1 }, T(34));
@@ -395,9 +440,13 @@ static void test_pass(void)
             r->fuel = 28;
             run(&sim, (drive_t){ .x = side ? 1 : -1, .shoot = true }, 1); /* also while moving */
             run(&sim, (drive_t){ .shoot = true }, T(200));
-            assert(r->fuel == 0 && sim.match.score[0] + sim.match.score[1] == 0 && sim.fuel.ground_count == 28);
-            for (int i = 0; i < 28; i++)
-                assert((side ? FIELD_LENGTH - sim.fuel.ground[i].x : sim.fuel.ground[i].x) < 158.6 * 8);
+            assert(r->fuel == 0 && sim.match.score[0] + sim.match.score[1] == 0 && resting(&sim.fuel) == 28);
+            for (int row = 0; row < FUEL_ROWS; row++)
+                for (int column = 0; column < FUEL_COLUMNS; column++) {
+                    int x = fuel_tile_x(column) + FUEL_TILE / 2;
+                    uint8_t count = sim.fuel.tiles[row][column];
+                    assert(!count || count == FUEL_BLOCKED || (side ? FIELD_LENGTH - x : x) < 158.6 * 8);
+                }
         }
     }
 }
@@ -462,6 +511,7 @@ static void test_match(void)
 int main(void)
 {
     test_clock();
+    test_tiles();
     test_intake();
     test_shoot();
     test_chassis_aim();

@@ -59,7 +59,7 @@ int main(void)
             busy += clock() - start;
             if (++frames == 16) { /* an average reads better, and keeps the footer from changing every frame */
                 unsigned fps = 16L * CLOCKS_PER_SEC / (busy + 1);
-                app.fps = fps > 99 ? 99 : fps;
+                app.fps = fps > SIM_STEPS_PER_SECOND ? SIM_STEPS_PER_SECOND : fps; /* nothing moves more often than that */
                 busy = frames = 0;
             }
         } else

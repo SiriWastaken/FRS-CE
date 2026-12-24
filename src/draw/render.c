@@ -7,7 +7,7 @@
 #include "render_field.h"
 #include "timing.h"
 
-#define VERSION "v0.8"
+#define VERSION "v0.9"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */

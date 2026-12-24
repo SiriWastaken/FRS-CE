@@ -1,0 +1,21 @@
+/* Renames everything the field drawing code shares, so that test_render.c can hold a second copy of it. */
+#define render_field scratch_field
+#define render_field_begin scratch_field_begin
+#define render_field_reset scratch_field_reset
+#define background_draw scratch_background_draw
+#define background_draw_overhead scratch_background_draw_overhead
+#define background_is scratch_background_is
+#define background_restore scratch_background_restore
+#define hub_lights scratch_hub_lights
+#define fuel_begin scratch_fuel_begin
+#define fuel_draw_moving scratch_fuel_draw_moving
+#define fuel_draw_resting scratch_fuel_draw_resting
+#define fuel_pixels scratch_fuel_pixels
+#define fuel_tiles_area scratch_fuel_tiles_area
+#define robot_area scratch_robot_area
+#define robot_draw scratch_robot_draw
+#define robot_prepare scratch_robot_prepare
+#define bars_draw scratch_bars_draw
+#define hopper_draw scratch_hopper_draw
+#define panel_draw_start scratch_panel_draw_start
+#define panel_draw_result scratch_panel_draw_result

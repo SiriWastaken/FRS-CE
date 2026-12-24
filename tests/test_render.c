@@ -1,22 +1,23 @@
 /* Frames that repaint only what changed must match frames drawn from scratch, pixel for pixel.
-   The drawing code is built twice: as it is, and here under another name with its memory wiped before every frame. */
-#define render_field scratch_field
-#define render_field_begin scratch_begin
-#define render_field_reset scratch_reset
-#include "../src/draw/render_field.c"
-#undef render_field
-#undef render_field_begin
-#undef render_field_reset
+   The drawing code is built twice: as it is, and under other names (tests/host/scratch.h) with its memory wiped
+   before every frame. */
+#include "render_field.h"
 
+#include <graphx.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "draw.h"
 #include <assert.h>
 
-void render_field(const view_t *view, const sim_t *sim, uint8_t fps);
-void render_field_begin(void);
-void render_field_reset(void);
+void scratch_field(const view_t *view, const sim_t *sim, uint8_t fps);
+void scratch_field_begin(void);
+void scratch_field_reset(void);
 
 typedef uint8_t buffer_t[GFX_LCD_HEIGHT][GFX_LCD_WIDTH];
 
-uint8_t (*screen)[GFX_LCD_WIDTH];
+static uint8_t (*screen)[GFX_LCD_WIDTH];
 static uint8_t color, text_color, clear_color, text_w = 1, text_h = 1;
 static int clip[4] = { 0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT };
 
@@ -83,6 +84,14 @@ void gfx_TransparentSprite(const gfx_sprite_t *sprite, int x, int y)
             dot(x + i % sprite->width, y + i / sprite->width, sprite->data[i]);
 }
 
+gfx_sprite_t *gfx_GetSprite(gfx_sprite_t *sprite, int x, int y)
+{
+    assert(x >= 0 && y >= 0 && x + sprite->width <= GFX_LCD_WIDTH && y + sprite->height <= GFX_LCD_HEIGHT);
+    for (int j = 0; j < sprite->height; j++)
+        memcpy(sprite->data + j * sprite->width, &screen[y + j][x], sprite->width);
+    return sprite;
+}
+
 /* No font here: a letter is a pattern that depends on its code. */
 void gfx_PrintStringXY(const char *s, int x, int y)
 {
@@ -108,7 +117,7 @@ static void check_frame(uint8_t fps)
     render_field(&view, &sim, fps);
     screen = scratch;
     memset(scratch, C_RED, sizeof scratch); /* so anything left unpainted shows */
-    scratch_reset();
+    scratch_field_reset();
     scratch_field(&view, &sim, fps);
     for (int i = 0; i < GFX_LCD_WIDTH * GFX_LCD_HEIGHT; i++)
         if (shown[turn][0][i] != scratch[0][i]) {
@@ -117,6 +126,8 @@ static void check_frame(uint8_t fps)
         }
     turn ^= 1;
     frame_count++;
+    for (int i = 0; i < GFX_LCD_WIDTH * GFX_LCD_HEIGHT; i++)
+        assert(scratch[0][i] < C_COUNT);
     if (rand() % 400 == 0) { /* a menu was opened */
         memset(shown, C_GOLD, sizeof shown);
         render_field_reset();
@@ -127,7 +138,7 @@ int main(void)
 {
     srand(1);
     render_field_begin();
-    scratch_begin();
+    scratch_field_begin();
     for (int game = 0; game < ROBOT_COUNT; game += 2) {
         drive_t drive = { 0 };
         uint8_t fps = 0;
@@ -144,6 +155,12 @@ int main(void)
                 sim_toggle_hopper(&sim);
             if (rand() % (view.zoom ? 40 : 400) == 0)
                 view_zoom(&view);
+            if (view.zoom == 0 && rand() % 200 == 0) { /* away and back in one frame: this buffer still matches, but the background list does not */
+                view_zoom(&view);
+                check_frame(fps);
+                view_zoom(&view);
+                view_zoom(&view);
+            }
             if (rand() % 16 == 0)
                 fps = rand() % 40;
             check_frame(fps);

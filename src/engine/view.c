@@ -5,10 +5,11 @@
 #define SCALE_SHIFT 12
 #define MARGIN FIELD_UNITS(8)     /* space shown past the walls, so they stay visible */
 
-static int to_units(const view_t *view, int pixels)
-{
-    return (pixels << SCALE_SHIFT) / (VIEW_SCALE << view->zoom);
-}
+#define CLEAR  FIELD_UNITS(30)    /* kept between the point followed and the edge of the view */
+
+/* Half the viewport in field units at 1x. */
+#define HALF_WIDTH  (int)(VIEW_WIDTH / 2 * 4096L / VIEW_SCALE)
+#define HALF_HEIGHT (int)(VIEW_HEIGHT / 2 * 4096L / VIEW_SCALE)
 
 /* Keeps the viewport over the field. An axis that fits completely is centred. */
 static int clamp_axis(int center, int half_view, int size)
@@ -22,28 +23,42 @@ static int clamp_axis(int center, int half_view, int size)
     return center > high ? high : center;
 }
 
-static void clamp(view_t *view)
+static int follow_axis(int center, int point, int half_view)
 {
-    view->x = clamp_axis(view->x, to_units(view, VIEW_WIDTH / 2), FIELD_LENGTH);
-    view->y = clamp_axis(view->y, to_units(view, VIEW_HEIGHT / 2), FIELD_WIDTH);
+    const int limit = half_view - CLEAR;
+    if (point > center + limit)
+        return point + limit / 2;
+    if (point < center - limit)
+        return point - limit / 2;
+    return center;
+}
+
+static void look_at(view_t *view, int x, int y)
+{
+    view->x = clamp_axis(x, HALF_WIDTH >> view->zoom, FIELD_LENGTH);
+    view->y = clamp_axis(y, HALF_HEIGHT >> view->zoom, FIELD_WIDTH);
+    view->left = view_pixels(view, view->x) - VIEW_WIDTH / 2;
+    view->top = view_pixels(view, view->y) + VIEW_TOP + VIEW_HEIGHT / 2;
 }
 
 void view_reset(view_t *view)
 {
-    *view = (view_t){ FIELD_LENGTH / 2, FIELD_WIDTH / 2, 0 };
+    view->zoom = 0;
+    look_at(view, FIELD_LENGTH / 2, FIELD_WIDTH / 2);
 }
 
 void view_zoom(view_t *view)
 {
     view->zoom = view->zoom == VIEW_ZOOM_MAX ? 0 : view->zoom + 1;
-    clamp(view);
+    look_at(view, view->x, view->y);
 }
 
 void view_follow(view_t *view, int x, int y)
 {
-    view->x = x;
-    view->y = y;
-    clamp(view);
+    const int to_x = follow_axis(view->x, x, HALF_WIDTH >> view->zoom);
+    const int to_y = follow_axis(view->y, y, HALF_HEIGHT >> view->zoom);
+    if (to_x != view->x || to_y != view->y)
+        look_at(view, to_x, to_y);
 }
 
 int view_pixels(const view_t *view, int units)
@@ -51,12 +66,17 @@ int view_pixels(const view_t *view, int units)
     return (units * (VIEW_SCALE << view->zoom)) >> SCALE_SHIFT;
 }
 
+int view_length(const view_t *view, int units)
+{
+    return (units * (VIEW_SCALE << view->zoom) + (1 << (SCALE_SHIFT - 1))) >> SCALE_SHIFT;
+}
+
 int view_screen_x(const view_t *view, int x)
 {
-    return VIEW_WIDTH / 2 + view_pixels(view, x) - view_pixels(view, view->x);
+    return view_pixels(view, x) - view->left;
 }
 
 int view_screen_y(const view_t *view, int y)
 {
-    return VIEW_TOP + VIEW_HEIGHT / 2 + view_pixels(view, view->y) - view_pixels(view, y);
+    return view->top - view_pixels(view, y);
 }

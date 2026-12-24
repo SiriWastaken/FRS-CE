@@ -10,9 +10,6 @@
 
 typedef struct { uint8_t width, height, data[]; } gfx_sprite_t;
 
-extern uint8_t (*screen)[GFX_LCD_WIDTH]; /* the back buffer */
-#define gfx_vbuffer screen
-
 void gfx_SetPalette(const void *palette, unsigned size, int offset);
 void gfx_SetClipRegion(int x0, int y0, int x1, int y1);
 void gfx_SetColor(uint8_t color);
@@ -25,6 +22,7 @@ void gfx_FillTriangle(int x0, int y0, int x1, int y1, int x2, int y2);
 void gfx_SetTransparentColor(uint8_t color);
 void gfx_TransparentSprite(const gfx_sprite_t *sprite, int x, int y);
 #define gfx_TransparentSprite_NoClip gfx_TransparentSprite
+gfx_sprite_t *gfx_GetSprite(gfx_sprite_t *sprite, int x, int y);
 void gfx_SetTextFGColor(uint8_t color);
 void gfx_SetTextScale(uint8_t w, uint8_t h);
 unsigned gfx_GetStringWidth(const char *s);

@@ -40,7 +40,7 @@ int main(void)
 
     /* The field opens fully zoomed out and only it reacts to zoom. */
     assert(!menu_handle(&app, ACTION_ZOOM));
-    app = (app_t){ .screen = SCREEN_HOME, .view = { 0, 0, 2 } };
+    app = (app_t){ .screen = SCREEN_HOME, .view = { .zoom = 2 } };
     assert(menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_ROBOTS);
 
     /* Up and down go round the robots. Enter plays the chosen one, and BACK returns to the list. */

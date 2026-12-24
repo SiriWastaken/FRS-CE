@@ -1,6 +1,7 @@
 #include "fuel.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #define RADIUS       FIELD_UNITS(2.955) /* 5.91 in across, manual 5.10 */
 #define OPENING      FIELD_UNITS(20.85) /* hub opening, centre to flat */
@@ -19,84 +20,126 @@ int fuel_random(fuel_t *fuel, int limit)
     return s % limit;
 }
 
-static uint16_t *cell_of(fuel_t *fuel, int x, int y)
+int fuel_tile_x(uint8_t column) { return FUEL_X0 + column * FUEL_TILE; }
+int fuel_tile_y(uint8_t row)    { return FUEL_Y0 + row * FUEL_TILE; }
+
+/* n / 96, for n from 0 to 8191. The compiler's division is far slower. */
+static uint8_t by_tile(int n)
 {
-    return &fuel->cells[FUEL_CELL(y)][FUEL_CELL(x)];
+    return ((uint8_t)(n >> 5) * 171) >> 9;
 }
 
-/* Puts resting fuel at a position and files it in that cell. */
-static void file_ground(fuel_t *fuel, uint16_t i, int x, int y)
+static uint8_t column_of(int x)
 {
-    uint16_t *cell = cell_of(fuel, x, y);
-    fuel->ground[i] = (fuel_ground_t){ x, y };
-    fuel->next[i] = *cell;
-    *cell = i;
+    if (x <= FUEL_X0)
+        return 0;
+    uint8_t column = by_tile(x - FUEL_X0);
+    return column < FUEL_COLUMNS ? column : FUEL_COLUMNS - 1;
 }
 
-static void add_ground(fuel_t *fuel, int x, int y)
+static uint8_t row_of(int y)
 {
-    file_ground(fuel, fuel->ground_count++, x, y);
+    if (y <= FUEL_Y0)
+        return 0;
+    uint8_t row = by_tile(y - FUEL_Y0);
+    return row < FUEL_ROWS ? row : FUEL_ROWS - 1;
 }
 
-/* The link that points at a fuel in its cell. */
-static uint16_t *link_to(fuel_t *fuel, uint16_t i)
+static int centre_x(uint8_t column) { return fuel_tile_x(column) + FUEL_TILE / 2; }
+static int centre_y(uint8_t row)    { return fuel_tile_y(row) + FUEL_TILE / 2; }
+
+/* The tile nearest to a point that can take more fuel. Nearly always the one it is in. */
+static uint8_t *open_tile(fuel_t *fuel, int x, int y)
 {
-    uint16_t *link = cell_of(fuel, fuel->ground[i].x, fuel->ground[i].y);
-    while (*link != i)
-        link = &fuel->next[*link];
-    return link;
+    const uint8_t column = column_of(x), row = row_of(y);
+    uint8_t *best = &fuel->tiles[row][column];
+
+    if (*best < FUEL_TILE_MAX)
+        return best;
+    best = NULL;
+    /* Ring by ring. It ends, because the field can hold far more fuel than there is. */
+    for (int8_t ring = 1; !best; ring++) {
+        int nearest = 0;
+        for (int8_t r = row - ring; r <= row + ring; r++) {
+            const int8_t step = r == row - ring || r == row + ring ? 1 : 2 * ring;
+            if (r < 0 || r >= FUEL_ROWS)
+                continue;
+            for (int8_t c = column - ring; c <= column + ring; c += step) {
+                if (c < 0 || c >= FUEL_COLUMNS || fuel->tiles[r][c] >= FUEL_TILE_MAX)
+                    continue;
+                int distance = abs(centre_x(c) - x) + abs(centre_y(r) - y);
+                if (!best || distance < nearest) {
+                    best = &fuel->tiles[r][c];
+                    nearest = distance;
+                }
+            }
+        }
+    }
+    return best;
 }
 
-/* Removes the fuel that `link` points at and moves the last one into its place. Returns the link to carry on from. */
-static uint16_t *remove_ground(fuel_t *fuel, uint16_t *link)
+/* Lays `count` fuel to rest at a point. */
+static void settle(fuel_t *fuel, int x, int y, uint8_t count)
 {
-    const uint16_t i = *link, last = --fuel->ground_count;
-
-    *link = fuel->next[i];
-    if (i == last)
-        return link;
-    *link_to(fuel, last) = i;
-    fuel->ground[i] = fuel->ground[last];
-    fuel->next[i] = fuel->next[last];
-    return link == &fuel->next[last] ? &fuel->next[i] : link;
+    fuel->version++;
+    while (count) {
+        uint8_t *tile = open_tile(fuel, x, y);
+        uint8_t fits = FUEL_TILE_MAX - *tile;
+        if (fits > count)
+            fits = count;
+        *tile += fits;
+        count -= fits;
+    }
 }
 
-/* Adds a block of fuel centred on a point, slightly out of line as on a real field. */
-static void add_block(fuel_t *fuel, int cx, int cy, uint8_t columns, uint8_t rows)
+/* Adds a block of fuel centred on a point, up to `limit`. */
+static void add_block(fuel_t *fuel, int cx, int cy, uint8_t columns, uint8_t rows, uint8_t limit)
 {
     const int pitch = FIELD_UNITS(5.91);
     for (uint8_t i = 0; i < columns; i++)
-        for (uint8_t j = 0; j < rows; j++)
-            add_ground(fuel, cx + (2 * i - columns + 1) * pitch / 2 + fuel_random(fuel, 7) - 3,
-                       cy + (2 * j - rows + 1) * pitch / 2 + fuel_random(fuel, 7) - 3);
+        for (uint8_t j = 0; j < rows && limit; j++, limit--)
+            settle(fuel, cx + (2 * i - columns + 1) * pitch / 2, cy + (2 * j - rows + 1) * pitch / 2, 1);
 }
 
 void fuel_clear(fuel_t *fuel)
 {
-    fuel->ground_count = 0;
+    fuel->version++;
     for (uint8_t row = 0; row < FUEL_ROWS; row++)
         for (uint8_t column = 0; column < FUEL_COLUMNS; column++)
-            fuel->cells[row][column] = FUEL_NONE;
+            if (fuel->tiles[row][column] != FUEL_BLOCKED)
+                fuel->tiles[row][column] = 0;
 }
 
-void fuel_reset(fuel_t *fuel)
+/* Closes the tiles whose middle fuel cannot reach. */
+static void block_tiles(fuel_t *fuel, const box_t *solids)
+{
+    memset(fuel->tiles, 0, sizeof fuel->tiles);
+    for (const box_t *solid = solids; solid < solids + FUEL_SOLIDS; solid++) {
+        const int hx = solid->hx + RADIUS, hy = solid->hy + RADIUS;
+        const uint8_t column1 = column_of(solid->x + hx), row1 = row_of(solid->y + hy);
+        for (uint8_t row = row_of(solid->y - hy); row <= row1; row++)
+            for (uint8_t column = column_of(solid->x - hx); column <= column1; column++)
+                if (abs(centre_x(column) - solid->x) < hx && abs(centre_y(row) - solid->y) < hy)
+                    fuel->tiles[row][column] = FUEL_BLOCKED;
+    }
+}
+
+void fuel_reset(fuel_t *fuel, const box_t *solids)
 {
     const int depot_x = FIELD_UNITS(12), depot_y = FIELD_UNITS(234.775);
     /* Half of a 12 x 34 block, plus half of the 2 in gap its divider leaves. */
     const int half = FIELD_UNITS(17 * 5.91 / 2 + 1);
 
-    fuel_clear(fuel);
+    block_tiles(fuel, solids);
     fuel->moving_count = 0;
     fuel->hub_queue[0] = fuel->hub_queue[1] = 0;
     fuel->hub_timer = 0;
     if (!fuel->seed)
         fuel->seed = 610;
-    add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 - half, 12, 17);
-    add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 + half, 12, 17);
-    for (uint8_t i = 0; i < 8; i++)
-        remove_ground(fuel, link_to(fuel, fuel->ground_count - 1));
-    add_block(fuel, depot_x, depot_y, 4, 6);
-    add_block(fuel, FIELD_LENGTH - depot_x, FIELD_WIDTH - depot_y, 4, 6);
+    add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 - half, 12, 17, 204);
+    add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 + half, 12, 17, 204 - 8);
+    add_block(fuel, depot_x, depot_y, 4, 6, 24);
+    add_block(fuel, FIELD_LENGTH - depot_x, FIELD_WIDTH - depot_y, 4, 6, 24);
 }
 
 bool fuel_launch(fuel_t *fuel, int x, int y, int vx, int vy, uint8_t flight)
@@ -112,7 +155,9 @@ static bool contain(const box_t *solids, int *x, int *y)
 {
     int old_x = *x, old_y = *y;
 
-    for (uint8_t i = 0; i < FUEL_SOLIDS; i++) {
+    /* Most rolling fuel is between the hubs, where there is nothing to hit. */
+    const bool open = old_x > FIELD_UNITS(210) && old_x < FIELD_LENGTH - FIELD_UNITS(210);
+    for (uint8_t i = 0; i < FUEL_SOLIDS && !open; i++) {
         const box_t *solid = &solids[i];
         int dx = *x - solid->x, dy = *y - solid->y;
         int in_x = solid->hx + RADIUS - abs(dx), in_y = solid->hy + RADIUS - abs(dy);
@@ -157,34 +202,41 @@ static touch_t touch(const box_t *robot, bool room, int *x, int *y)
     return TOUCH_PUSHED;
 }
 
-/* fuel_sweep for the resting fuel in one cell. Pushed fuel can move to a cell that is swept later, which is harmless. */
-static uint8_t sweep_cell(fuel_t *fuel, uint16_t *link, const box_t *robot, uint8_t room, const box_t *solids)
+/* fuel_sweep for the fuel in one tile. A tile is swept as a whole, as if all its fuel lay in the middle. */
+static uint8_t sweep_tile(fuel_t *fuel, uint8_t row, uint8_t column, const box_t *robot, uint8_t room, const box_t *solids)
 {
-    const int reach = box_reach(robot) + RADIUS;
-    const int16_t left = robot->x - reach, right = robot->x + reach, bottom = robot->y - reach, top = robot->y + reach;
-    uint8_t taken = 0;
+    uint8_t *tile = &fuel->tiles[row][column], count = *tile, taken = 0;
+    int x = centre_x(column), y = centre_y(row);
+    touch_t result = touch(robot, room, &x, &y);
 
-    while (*link != FUEL_NONE) {
-        const uint16_t i = *link;
-        const fuel_ground_t *ball = &fuel->ground[i];
-        int x = ball->x, y = ball->y;
-        touch_t result = ball->x < left || ball->x > right || ball->y < bottom || ball->y > top
-                             ? TOUCH_NONE : touch(robot, taken < room, &x, &y);
-        if (result == TOUCH_TAKEN) {
-            taken++;
-            link = remove_ground(fuel, link);
-            continue;
+    if (result == TOUCH_NONE)
+        return 0;
+    if (result == TOUCH_TAKEN) {
+        taken = count < room ? count : room;
+        *tile = count -= taken;
+        fuel->version++;
+        if (!count)
+            return taken;
+        touch(robot, false, &x, &y); /* the rest is pushed */
+    }
+
+    /* On, the way it is pushed, to the first tile that the robot does not touch. If a wall or a structure
+       is in the way it stays, under the bumper. */
+    int step_x = x - centre_x(column), step_y = y - centre_y(row);
+    const int longest = abs(step_x) > abs(step_y) ? abs(step_x) : abs(step_y);
+    if (!longest)
+        return taken;
+    step_x = step_x * FUEL_TILE / longest;
+    step_y = step_y * FUEL_TILE / longest;
+    for (uint8_t tries = 0; tries < 3; tries++, x += step_x, y += step_y) {
+        contain(solids, &x, &y);
+        const uint8_t to_row = row_of(y), to_column = column_of(x);
+        int middle_x = centre_x(to_column), middle_y = centre_y(to_row);
+        if (fuel->tiles[to_row][to_column] < FUEL_TILE_MAX && touch(robot, false, &middle_x, &middle_y) == TOUCH_NONE) {
+            *tile = 0;
+            settle(fuel, x, y, count);
+            break;
         }
-        if (result == TOUCH_PUSHED) {
-            contain(solids, &x, &y);
-            if (cell_of(fuel, x, y) != cell_of(fuel, ball->x, ball->y)) {
-                *link = fuel->next[i];
-                file_ground(fuel, i, x, y);
-                continue;
-            }
-            fuel->ground[i] = (fuel_ground_t){ x, y };
-        }
-        link = &fuel->next[i];
     }
     return taken;
 }
@@ -197,11 +249,13 @@ uint8_t fuel_sweep(fuel_t *fuel, const box_t *robot, uint8_t room, bool moved, c
     uint8_t taken = 0;
 
     if (moved) {
-        const uint8_t column0 = FUEL_CELL(left > 0 ? left : 0), column1 = FUEL_CELL(right < FIELD_LENGTH ? right : FIELD_LENGTH);
-        const uint8_t row0 = FUEL_CELL(bottom > 0 ? bottom : 0), row1 = FUEL_CELL(top < FIELD_WIDTH ? top : FIELD_WIDTH);
-        for (uint8_t row = row0; row <= row1; row++)
-            for (uint8_t column = column0; column <= column1; column++)
-                taken += sweep_cell(fuel, &fuel->cells[row][column], robot, room - taken, solids);
+        const uint8_t column0 = column_of(left), column1 = column_of(right), row1 = row_of(top);
+        for (uint8_t row = row_of(bottom); row <= row1; row++)
+            for (uint8_t column = column0; column <= column1; column++) {
+                const uint8_t count = fuel->tiles[row][column];
+                if (count && count != FUEL_BLOCKED)
+                    taken += sweep_tile(fuel, row, column, robot, room - taken, solids);
+            }
     }
 
     for (uint8_t i = 0; i < fuel->moving_count;) {
@@ -294,7 +348,7 @@ void fuel_step(fuel_t *fuel, const box_t *solids, uint8_t scored[2])
         if (!gone) {
             bool blocked = contain(solids, &x, &y);
             if (blocked || abs(ball->vx) + abs(ball->vy) < STOP_SPEED) {
-                add_ground(fuel, x, y);
+                settle(fuel, x, y, 1);
                 gone = true;
             }
         }
