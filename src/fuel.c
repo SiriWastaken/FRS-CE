@@ -5,7 +5,7 @@
 #define RADIUS       FIELD_UNITS(2.955) /* 5.91 in across, manual 5.10 */
 #define OPENING      FIELD_UNITS(20.85) /* hub opening, centre to flat */
 #define INTAKE_DEPTH FIELD_UNITS(7.5)   /* more than a robot travels in one step */
-#define INTAKE_HALF  FIELD_UNITS(13.5)  /* the full frame width */
+#define BUMPER       FIELD_UNITS(3.5)   /* the intake is as wide as the frame inside the bumpers */
 #define EXIT_STEPS   2                  /* between fuel leaving a hub */
 #define STOP_SPEED   256
 
@@ -96,16 +96,16 @@ static touch_t touch(const box_t *robot, bool room, int *x, int *y)
     int dx = *x - robot->x, dy = *y - robot->y;
     int along = (dx * robot->c + dy * robot->s) >> 8;
     int across = (dy * robot->c - dx * robot->s) >> 8;
-    int edge = robot->hx + RADIUS;
+    int in_x = robot->hx + RADIUS - abs(along), in_y = robot->hy + RADIUS - abs(across);
 
-    if (abs(along) >= edge || abs(across) >= edge)
+    if (in_x <= 0 || in_y <= 0)
         return TOUCH_NONE;
-    if (room && along > robot->hx - INTAKE_DEPTH && abs(across) < INTAKE_HALF)
+    if (room && along > robot->hx - INTAKE_DEPTH && abs(across) < robot->hy - BUMPER)
         return TOUCH_TAKEN;
-    if (abs(along) > abs(across))
-        along = along < 0 ? -edge : edge;
+    if (in_x < in_y)
+        along += along < 0 ? -in_x : in_x;
     else
-        across = across < 0 ? -edge : edge;
+        across += across < 0 ? -in_y : in_y;
     *x = robot->x + ((along * robot->c - across * robot->s) >> 8);
     *y = robot->y + ((along * robot->s + across * robot->c) >> 8);
     return TOUCH_PUSHED;
@@ -113,7 +113,7 @@ static touch_t touch(const box_t *robot, bool room, int *x, int *y)
 
 uint8_t fuel_sweep(fuel_t *fuel, const box_t *robot, uint8_t room, bool moved, const box_t *solids)
 {
-    const int reach = robot->hx * 3 / 2 + RADIUS;
+    const int reach = box_reach(robot) + RADIUS;
     const int left = robot->x - reach, right = robot->x + reach;
     const int bottom = robot->y - reach, top = robot->y + reach;
     uint8_t taken = 0;

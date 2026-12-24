@@ -2,6 +2,11 @@
 
 #include <stdlib.h>
 
+int box_reach(const box_t *box)
+{
+    return box->hx > box->hy ? box->hx + box->hy / 2 : box->hy + box->hx / 2;
+}
+
 /* Separating axis test over the two edge directions of each box. */
 bool boxes_collide(const box_t *a, const box_t *b, contact_t *contact)
 {

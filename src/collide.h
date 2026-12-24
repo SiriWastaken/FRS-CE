@@ -16,6 +16,9 @@ typedef struct {
     int depth;  /* overlap along the normal, rounded up */
 } contact_t;
 
+/* A little more than half the diagonal: nothing further from the centre can touch the box. */
+int box_reach(const box_t *box);
+
 bool boxes_collide(const box_t *a, const box_t *b, contact_t *contact);
 
 #endif
