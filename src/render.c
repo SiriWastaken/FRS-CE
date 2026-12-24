@@ -1,6 +1,7 @@
 #include "render.h"
 
 #include <graphx.h>
+#include <ti/sprintf.h>
 
 #include "draw.h"
 #include "render_field.h"
@@ -77,6 +78,57 @@ static void draw_home(const app_t *app)
     draw_footer("Up/Down: Move   Enter: Select   Clear: Exit");
 }
 
+static void stat_row(uint8_t row, const char *label, const char *value)
+{
+    int y = 66 + row * 16;
+    text(label, 104, y, C_METAL, 1, 1);
+    text(value, 216, y, C_INK, 1, 1);
+}
+
+/* The list on the left scrolls to keep the chosen robot in view. Its stats are on the right. */
+static void draw_robots(const app_t *app)
+{
+    const uint8_t visible = ROBOT_COUNT < 8 ? ROBOT_COUNT : 8;
+    const robot_spec_t *spec = &robots[app->robot];
+    char value[24];
+
+    uint8_t first = app->robot < visible / 2 ? 0 : app->robot - visible / 2;
+    if (first > ROBOT_COUNT - visible)
+        first = ROBOT_COUNT - visible;
+
+    draw_header();
+    text("SELECT ROBOT", 94, 10, C_INK, 2, 2);
+    for (uint8_t i = 0; i < visible; i++) {
+        int y = 58 + i * 19;
+        bool selected = first + i == app->robot;
+        if (selected) {
+            fill(C_SURFACE, MARGIN, y, 74, 18);
+            fill(C_GREEN, MARGIN, y, 3, 18);
+        }
+        text(robots[first + i].team, MARGIN + 8, y + 2, selected ? C_INK : C_MUTED, 2, 2);
+    }
+
+    panel(94, 58, 212, 152);
+    boot_sprintf(value, "%u.%u ft/s", spec->speed / 10u, spec->speed % 10u);
+    stat_row(0, "Speed", value);
+    boot_sprintf(value, "%u ft/s2", (unsigned)spec->accel);
+    stat_row(1, "Acceleration", value);
+    boot_sprintf(value, "%u /s", (unsigned)spec->fire_rate);
+    stat_row(2, "Fire rate", value);
+    boot_sprintf(value, "%u /s", (unsigned)spec->intake_rate);
+    stat_row(3, "Intake", value);
+    boot_sprintf(value, "%u fuel", (unsigned)spec->capacity);
+    stat_row(4, "Capacity", value);
+    boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
+    stat_row(5, "Shoot on move", value);
+    boot_sprintf(value, "%u ft", (unsigned)spec->pass_range);
+    stat_row(6, "Pass range", value);
+    boot_sprintf(value, "%u x %u in", (unsigned)spec->length, (unsigned)spec->width);
+    stat_row(7, "Size", value);
+    stat_row(8, "Trench", spec->tall ? "Too tall" : "Fits");
+    draw_footer("Up/Down: Robot   Enter: Play   Clear: Back");
+}
+
 static void toggle_option(const char *label, int x, int y, bool on, uint8_t color)
 {
     if (on)
@@ -133,6 +185,7 @@ void render_app(const app_t *app)
 {
     switch (app->screen) {
     case SCREEN_HOME:     draw_home(app); break;
+    case SCREEN_ROBOTS:   draw_robots(app); break;
     case SCREEN_GAME:     render_field(&app->view, &app->sim, app->fps); break;
     case SCREEN_SETTINGS: draw_settings(app); break;
     case SCREEN_ABOUT:    draw_about(); break;

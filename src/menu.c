@@ -1,7 +1,7 @@
 #include "menu.h"
 
 const menu_item_t home_items[HOME_ITEM_COUNT] = {
-    { "PLAY REBUILT", SCREEN_GAME },
+    { "PLAY REBUILT", SCREEN_ROBOTS },
     { "SETTINGS", SCREEN_SETTINGS },
     { "ABOUT", SCREEN_ABOUT },
     { "EXIT", SCREEN_QUIT },
@@ -18,13 +18,28 @@ static bool handle_home(app_t *app, action_t action)
         return true;
     case ACTION_SELECT:
         app->screen = home_items[app->selected].target;
-        if (app->screen == SCREEN_GAME) {
-            view_reset(&app->view);
-            sim_reset(&app->sim, app->alliance, &robots[app->robot]);
-        }
         return true;
     case ACTION_BACK:
         app->screen = SCREEN_QUIT;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool handle_robots(app_t *app, action_t action)
+{
+    switch (action) {
+    case ACTION_UP:
+        app->robot = (app->robot + ROBOT_COUNT - 1) % ROBOT_COUNT;
+        return true;
+    case ACTION_DOWN:
+        app->robot = (app->robot + 1) % ROBOT_COUNT;
+        return true;
+    case ACTION_SELECT:
+        app->screen = SCREEN_GAME;
+        view_reset(&app->view);
+        sim_reset(&app->sim, app->alliance, &robots[app->robot]);
         return true;
     default:
         return false;
@@ -41,9 +56,12 @@ bool menu_handle(app_t *app, action_t action)
         return handle_home(app, action);
 
     if (action == ACTION_BACK) {
-        app->screen = SCREEN_HOME;
+        app->screen = app->screen == SCREEN_GAME ? SCREEN_ROBOTS : SCREEN_HOME;
         return true;
     }
+
+    if (app->screen == SCREEN_ROBOTS)
+        return handle_robots(app, action);
 
     if (app->screen == SCREEN_GAME) {
         uint8_t phase = app->sim.match.phase;

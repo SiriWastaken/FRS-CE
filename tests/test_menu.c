@@ -38,7 +38,15 @@ int main(void)
     /* The field opens fully zoomed out and only it reacts to zoom. */
     assert(!menu_handle(&app, ACTION_ZOOM));
     app = (app_t){ .screen = SCREEN_HOME, .view = { 0, 0, 2 } };
+    assert(menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_ROBOTS);
+
+    /* Up and down go round the robots. Enter plays the chosen one, and BACK returns to the list. */
+    assert(menu_handle(&app, ACTION_UP) && app.robot == ROBOT_COUNT - 1);
     assert(menu_handle(&app, ACTION_SELECT) && app.screen == SCREEN_GAME && app.view.zoom == 0);
+    assert(app.sim.robot.spec == &robots[ROBOT_COUNT - 1]);
+    assert(menu_handle(&app, ACTION_BACK) && app.screen == SCREEN_ROBOTS && app.robot == ROBOT_COUNT - 1);
+    assert(menu_handle(&app, ACTION_DOWN) && app.robot == 0);
+    assert(menu_handle(&app, ACTION_SELECT) && app.sim.robot.spec == &robots[0]);
     assert(menu_handle(&app, ACTION_ZOOM) && app.view.zoom == 1);
 
     /* Enter starts the match, does nothing during it, and starts a new one at the end. */
@@ -52,7 +60,7 @@ int main(void)
     /* Enter (which can be a ghost press) and 2nd (turn) do nothing during a match. */
     assert(!menu_handle(&app, ACTION_SELECT) && !menu_handle(&app, ACTION_SECOND));
     app = (app_t){ .screen = SCREEN_HOME, .alliance = ALLIANCE_RED };
-    assert(menu_handle(&app, ACTION_SECOND) && app.screen == SCREEN_GAME);
+    assert(menu_handle(&app, ACTION_SECOND) && menu_handle(&app, ACTION_SECOND) && app.screen == SCREEN_GAME);
     assert(app.sim.robot.alliance == ALLIANCE_RED);
 
     /* BACK on the home menu exits. */
