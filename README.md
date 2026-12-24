@@ -2,7 +2,7 @@
 
 A native C take on the [FRS Simulator](https://frsim.com) for the TI-84 Plus CE family, targeting the 2026 FRC game REBUILT. Runs offline on the calculator. Unofficial.
 
-**Status: v0.6, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.5 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.6 passes its tests on a computer and has **not yet been run on the calculator**.
+**Status: v0.7, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.6 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.7 passes its tests on a computer and has **not yet been run on the calculator**.
 
 ![Layout preview](docs/preview.png)
 
@@ -45,12 +45,13 @@ Back up anything important in RAM first. A crash in any native program can clear
 | 2nd / Mode | 2nd selects | Turn left / right |
 | Alpha (held) | | Shoot at your hub from your alliance zone; pass fuel back to the zone from anywhere else |
 | Enter | Select | Start the match; play again at the end |
+| X,T,θ,n | | Raise or lower the hopper (498, 1678 and 5460) |
 | Zoom | | Next zoom: 1x, 2x, 4x. The camera follows the robot |
 | Clear | Back; exits from the home screen | Back |
 
-Robots with a turret aim whichever way they face. The others turn themselves while Alpha is held. There is no intake key: robots always take in fuel at the front, where the white arrow is.
+Robots with a turret aim whichever way they face. The others turn themselves while Alpha is held, unless you are turning with 2nd or Mode. There is no intake key: robots always take in fuel at the front, where the white arrow is.
 
-2nd, Mode and Alpha sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
+2nd, Mode, Alpha and X,T,θ,n sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
 
 ## Device checklist
 
@@ -64,6 +65,9 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 8. From 2:10 one hub is dark and has no gold bar under its score.
 9. Note the fps figure at the bottom right at 1x, 2x and 4x, with lots of fuel in view.
 10. At the end your score is shown, and Enter plays again.
+
+11. The team number is readable on the robot at every zoom.
+12. With 1678, X,T,θ,n turns the robot gold and the limit goes from 50 to 85. It then hits the trench, and cannot lower the hopper until it holds 50 or less.
 
 ## Structure
 
@@ -137,7 +141,7 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 | 1114 Simbotics | Simbot Tim | 13.2 | 26 | 142 | 20 | 40 | 90 | 32% | Chassis* | 30* | 38 x 31* | Too tall* |
 | 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis* | 30* | 32 x 37* | Fits* |
 | 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Chassis* | 30* | 36 x 33* | Too tall* |
-| 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 85 | 6% | Chassis* | 30* | 37 x 30* | Fits* |
+| 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 50-85 | 6% | Chassis* | 30* | 37 x 30* | Hopper down |
 | 254 The Cheesy Poofs | Overload | 14.4 | 29 | 130 | 26 | 40 | 80 | 7% | Chassis* | 30* | 34 x 33* | Fits* |
 | 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | Turret* | 30* | 32 x 30* | Fits* |
 | 2056 OP Robotics | Desperate Measures | 14.8 | 29 | 130 | 11 | 40 | 65 | 82% | Turret* | 30* | 33 x 32* | Fits* |
@@ -146,18 +150,19 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 | 1833 Team BEAN | Clover | 14.4 | 25 | 150 | 18 | 30 | 65 | 45% | Chassis* | 30* | 30 x 34* | Fits* |
 | 9496 LYNK | Matterhorn | 14.4 | 29 | 130 | 20 | 30 | 80 | 5% | Chassis* | 30* | 36 x 31* | Fits* |
 | 9785 Alectrona | Lickitung | 16.1 | 34 | 109 | 18 | 40 | 65 | 6% | Chassis* | 30* | 29 x 35* | Fits* |
-| 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 75 | 50% | Chassis* | 30* | 31 x 36* | Fits* |
+| 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 45-75 | 50% | Chassis* | 30* | 31 x 36* | Hopper down |
 | 6329 The Bucks' Wrath | Roman II | 14.1 | 27 | 140 | 23 | 40 | 80 | 15% | Chassis* | 30* | 35 x 31* | Fits* |
 | 6328 Mechanical Advantage | DARWIN | 14.1 | 28 | 131 | 16 | 35 | 80 | 49% | Chassis* | 30* | 34 x 34* | Fits* |
 | 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret* | 30* | 33 x 30* | Fits* |
 | 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Chassis* | 30* | 30 x 33* | Fits* |
 | 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis* | 30* | 28 x 38* | Fits* |
-| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 75 | 4% | Chassis* | 30* | 35 x 29* | Fits* |
+| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 45-75 | 4% | Chassis* | 30* | 35 x 29* | Hopper down |
 
 Figures come from the robot pages on [FRS](https://frsim.com). Those marked * are estimates made for this project, **not real team data**:
 
 - **Size:** a different shape for each robot, front to back by side to side, bumpers included, within the 110 in frame perimeter of rule R104.
 - **Trench:** robots that hold 90 fuel or more are taken to be too tall for the 22.25 in trench. They hit its arm and have to use the bumps.
+- **Hoppers:** 498, 1678 and 5460 have a hopper that adds about 30 fuel when raised, and only fit the trench with it down. The exact split is approximate. It cannot be raised under the trench, or lowered while it holds more than the lower limit.
 - **Aiming:** where it was not listed, robots that score at least 70% on the move get a turret.
 - **Passing:** 30 ft where no figure was listed.
 
@@ -174,8 +179,8 @@ Figures come from the robot pages on [FRS](https://frsim.com). Those marked * ar
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 23,938 | build output |
-| Code and constants | 23,859 | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 25,434 | build output |
+| Code and constants | 25,354 | `z80-none-elf-size` |
 | Static variables | 7,957 mostly the fuel | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
