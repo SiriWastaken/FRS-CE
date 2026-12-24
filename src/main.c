@@ -34,6 +34,8 @@ int main(void)
 
     settings_load(&app);
     alliance_t saved = app.alliance;
+    clock_t busy = 0;
+    uint8_t frames = 0;
 
     render_begin();
     render_app(&app);
@@ -49,8 +51,12 @@ int main(void)
         }
         if (redraw) {
             render_app(&app);
-            unsigned fps = CLOCKS_PER_SEC / (clock() - start + 1);
-            app.fps = fps > 99 ? 99 : fps;
+            busy += clock() - start;
+            if (++frames == 16) { /* an average reads better, and keeps the footer from changing every frame */
+                unsigned fps = 16L * CLOCKS_PER_SEC / (busy + 1);
+                app.fps = fps > 99 ? 99 : fps;
+                busy = frames = 0;
+            }
         } else
             msleep(5); /* also debounces the keypad */
     }

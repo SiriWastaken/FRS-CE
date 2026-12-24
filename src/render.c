@@ -193,6 +193,8 @@ void render_end(void)
 
 void render_app(const app_t *app)
 {
+    if (app->screen != SCREEN_GAME)
+        render_field_reset();
     switch (app->screen) {
     case SCREEN_HOME:     draw_home(app); break;
     case SCREEN_ROBOTS:   draw_robots(app); break;

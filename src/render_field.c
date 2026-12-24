@@ -1,6 +1,7 @@
 #include "render_field.h"
 
 #include <graphx.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ti/sprintf.h>
 
@@ -23,6 +24,48 @@ static const uint8_t colors[][2] = {
     [FIELD_TRENCH_ARM]  = { C_METAL, C_METAL },
 };
 
+/* At 1x the camera never moves, so only what changed is repainted. The background is remembered as a list of
+   rectangles, back to front, and painted again wherever something was drawn on top of it. */
+#define MAX_SCENE 48 /* 38 used */
+
+static struct scene { int16_t x0, y0, x1, y1; uint8_t color; } scene[MAX_SCENE];
+static uint8_t scene_count;
+static bool recording;
+
+static void remember(uint8_t color, int x, int y, int w, int h)
+{
+    if (recording && scene_count < MAX_SCENE)
+        scene[scene_count++] = (struct scene){ x, y, x + w, y + h, color };
+}
+
+/* Repaints one rectangle of the background, in pixels. */
+static void restore(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
+{
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < VIEW_TOP)
+        y0 = VIEW_TOP;
+    if (x1 > VIEW_WIDTH)
+        x1 = VIEW_WIDTH;
+    if (y1 > VIEW_BOTTOM)
+        y1 = VIEW_BOTTOM;
+    if (x0 >= x1 || y0 >= y1)
+        return;
+
+    const struct scene *part = scene + scene_count, *end = part;
+    do { /* anything behind a part that covers it all is hidden. The first part covers the whole view */
+        part--;
+    } while (part->x0 > x0 || part->y0 > y0 || part->x1 < x1 || part->y1 < y1);
+    for (; part < end; part++) {
+        int16_t left = part->x0 > x0 ? part->x0 : x0, right = part->x1 < x1 ? part->x1 : x1;
+        int16_t top = part->y0 > y0 ? part->y0 : y0, bottom = part->y1 < y1 ? part->y1 : y1;
+        if (left < right && top < bottom) {
+            gfx_SetColor(part->color);
+            gfx_FillRectangle_NoClip(left, top, right - left, bottom - top);
+        }
+    }
+}
+
 /* Thin parts are at least one pixel wide so they do not vanish at 1x. */
 static void fill_rect(const view_t *view, uint8_t color, field_rect_t r)
 {
@@ -30,7 +73,12 @@ static void fill_rect(const view_t *view, uint8_t color, field_rect_t r)
     int y = view_screen_y(view, r.y1);
     int w = view_screen_x(view, r.x1) - x;
     int h = view_screen_y(view, r.y0) - y;
-    fill(color, x, y, w > 0 ? w : 1, h > 0 ? h : 1);
+    if (w <= 0)
+        w = 1;
+    if (h <= 0)
+        h = 1;
+    remember(color, x, y, w, h);
+    fill(color, x, y, w, h);
 }
 
 /* Hexagonal opening, 41.7 in across its flats, with corners pointing along the field. */
@@ -151,6 +199,9 @@ static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
     }
 }
 
+#define INTAKE_REACH FIELD_UNITS(9) /* past the bumper. Teams that publish it reach 8 to 12 in */
+#define ARROW_REACH  FIELD_UNITS(15)
+
 /* Alliance-coloured bumpers, green inside (gold with the hopper up), the intake and an arrow at the front,
    the shooter at the rear (a disc for a turret, a bar for a fixed drum), and the team number. */
 static void draw_robot(const view_t *view, const robot_t *robot)
@@ -158,8 +209,8 @@ static void draw_robot(const view_t *view, const robot_t *robot)
     const robot_spec_t *spec = robot->spec;
     const int hx = spec->length * FIELD_UNITS(0.5), hy = spec->width * FIELD_UNITS(0.5);
     const int in_x = hx - FIELD_UNITS(3.5), in_y = hy - FIELD_UNITS(3.5); /* inside the bumpers */
-    const int intake = hx + FIELD_UNITS(9); /* teams that publish it reach 8 to 12 in past the bumper */
-    const int arrow[3][2] = { { hx, -FIELD_UNITS(8) }, { hx, FIELD_UNITS(8) }, { intake + FIELD_UNITS(6), 0 } };
+    const int intake = hx + INTAKE_REACH;
+    const int arrow[3][2] = { { hx, -FIELD_UNITS(8) }, { hx, FIELD_UNITS(8) }, { hx + ARROW_REACH, 0 } };
     const box_t pose = { robot->x >> 8, robot->y >> 8, 0, 0, trig_cos(robot->heading), trig_sin(robot->heading) };
 
     fill_bar(view, &pose, C_METAL, hx, intake, in_y);
@@ -187,6 +238,7 @@ static uint8_t fuel_sprites[3][2 + 11 * 11];
 
 void render_field_begin(void)
 {
+    render_field_reset();
     gfx_SetTransparentColor(C_BG);
     for (uint8_t i = 0; i < 3; i++) {
         uint8_t size = fuel_size[i], *pixel = fuel_sprites[i];
@@ -211,41 +263,107 @@ static void draw_fuel(uint8_t zoom, int sx, int sy)
         gfx_TransparentSprite(sprite, sx, sy);
 }
 
-/* Resting fuel, up to 504 every frame. Converting a position to pixels costs far more than drawing the
-   fuel, so the pixels are remembered until that fuel moves or the zoom changes. */
+/* What each of the two frame buffers holds, so that a new frame only has to repaint what differs from it. */
+typedef struct { uint16_t x; uint8_t y; } spot_t;
+typedef struct {
+    bool field;           /* the 1x field is in this buffer, drawn with the key below */
+    uint8_t key;          /* everything else that changes the background */
+    int16_t robot[4];     /* x0, y0, x1, y1 */
+    uint16_t resting;
+    spot_t spots[FUEL_TOTAL];
+    uint8_t moving;
+    int16_t moved[FUEL_MAX_MOVING][2];
+    uint16_t score[4], status[6]; /* the figures in the two bars */
+} frame_t;
+
+static frame_t frames[2];
+static uint8_t back; /* the one being drawn */
+
+void render_field_reset(void)
+{
+    for (uint8_t i = 0; i < 2; i++) {
+        frames[i].field = false;
+        frames[i].score[0] = frames[i].status[0] = 0xFFFF; /* no real figure */
+    }
+}
+
+/* Converting a position to pixels costs far more than drawing the fuel, so the pixels are remembered until
+   that fuel moves or the zoom changes. */
+static struct cached { fuel_ground_t at; int16_t px, py; } cache[FUEL_TOTAL];
+
+static const struct cached *fuel_pixels(const view_t *view, const fuel_t *fuel, uint16_t i)
+{
+    static uint8_t cache_zoom = 0xFF;
+    const fuel_ground_t *ball = &fuel->ground[i];
+    struct cached *c = &cache[i];
+    if (cache_zoom != view->zoom) {
+        cache_zoom = view->zoom;
+        for (uint16_t j = 0; j < FUEL_TOTAL; j++)
+            cache[j].at.x = -1;
+    }
+    if (c->at.x != ball->x || c->at.y != ball->y) {
+        c->at = *ball;
+        c->px = view_pixels(view, ball->x);
+        c->py = view_pixels(view, ball->y);
+    }
+    return c;
+}
+
+/* At 1x: works out where the resting fuel goes, and clears any that has moved if the last frame is being kept. */
+static void place_resting_fuel(const view_t *view, const fuel_t *fuel, bool changes_only)
+{
+    const int16_t left = view_pixels(view, view->x) - VIEW_WIDTH / 2 + 1, top = view_pixels(view, view->y) + VIEW_TOP + VIEW_HEIGHT / 2 - 1;
+    frame_t *frame = &frames[back];
+    const uint16_t count = fuel->ground_count, old = changes_only ? frame->resting : 0;
+
+    for (uint16_t i = 0; i < count || i < old; i++) {
+        spot_t *spot = &frame->spots[i], now = *spot;
+        if (i < count) {
+            const struct cached *c = fuel_pixels(view, fuel, i);
+            now = (spot_t){ c->px - left, top - c->py };
+            if (spot->x == now.x && spot->y == now.y)
+                continue;
+        }
+        if (i < old)
+            restore(spot->x, spot->y, spot->x + 3, spot->y + 3);
+        *spot = now;
+    }
+    frame->resting = count;
+}
+
+/* Up to 504 every frame. */
 static void draw_resting_fuel(const view_t *view, const fuel_t *fuel)
 {
-    static struct cached { fuel_ground_t at; int16_t px, py; } cache[FUEL_TOTAL];
-    static uint8_t cache_zoom = 0xFF;
-    const uint8_t zoom = view->zoom, half = fuel_size[zoom] / 2;
+    const uint8_t zoom = view->zoom;
+
+    if (!zoom) { /* nothing needs clipping, and 3x3 pixels are a full square */
+        const spot_t *spot = frames[back].spots, *end = spot + fuel->ground_count;
+        for (; spot < end; spot++) {
+            uint8_t *pixel = &gfx_vbuffer[spot->y][spot->x];
+            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
+            pixel += GFX_LCD_WIDTH;
+            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
+            pixel += GFX_LCD_WIDTH;
+            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
+        }
+        return;
+    }
+
+    /* Only the cells in view, with a margin for fuel that sticks out of its cell. */
+    const uint8_t half = fuel_size[zoom] / 2;
     const int16_t left = view_pixels(view, view->x) - VIEW_WIDTH / 2 + half;
     const int16_t top = view_pixels(view, view->y) + VIEW_TOP + VIEW_HEIGHT / 2 - half;
-
-    if (cache_zoom != zoom) {
-        cache_zoom = zoom;
-        for (struct cached *c = cache; c < cache + FUEL_TOTAL; c++)
-            c->at.x = -1;
-    }
-
-    const fuel_ground_t *ball = fuel->ground, *end = ball + fuel->ground_count;
-    for (struct cached *c = cache; ball < end; ball++, c++) {
-        if (c->at.x != ball->x || c->at.y != ball->y) {
-            c->at = *ball;
-            c->px = view_pixels(view, ball->x);
-            c->py = view_pixels(view, ball->y);
-        }
-        int16_t sx = c->px - left, sy = top - c->py;
-        if (zoom) {
-            draw_fuel(zoom, sx, sy);
-        } else { /* the whole field is visible, so nothing needs clipping, and 3x3 pixels are a full square */
-            uint8_t *pixel = &gfx_vbuffer[sy][sx];
-            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
-            pixel += GFX_LCD_WIDTH;
-            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
-            pixel += GFX_LCD_WIDTH;
-            pixel[0] = pixel[1] = pixel[2] = C_FUEL;
-        }
-    }
+    const int half_x = (int)(VIEW_WIDTH / 2 * 4096L / VIEW_SCALE >> zoom) + FIELD_UNITS(6);
+    const int half_y = (int)(VIEW_HEIGHT / 2 * 4096L / VIEW_SCALE >> zoom) + FIELD_UNITS(6);
+    const int x0 = view->x - half_x, x1 = view->x + half_x, y0 = view->y - half_y, y1 = view->y + half_y;
+    const uint8_t column0 = FUEL_CELL(x0 > 0 ? x0 : 0), column1 = FUEL_CELL(x1 < FIELD_LENGTH ? x1 : FIELD_LENGTH);
+    const uint8_t row0 = FUEL_CELL(y0 > 0 ? y0 : 0), row1 = FUEL_CELL(y1 < FIELD_WIDTH ? y1 : FIELD_WIDTH);
+    for (uint8_t row = row0; row <= row1; row++)
+        for (uint8_t column = column0; column <= column1; column++)
+            for (uint16_t i = fuel->cells[row][column]; i != FUEL_NONE; i = fuel->next[i]) {
+                const struct cached *c = fuel_pixels(view, fuel, i);
+                draw_fuel(zoom, c->px - left, top - c->py);
+            }
 }
 
 static void draw_moving_fuel(const view_t *view, const fuel_t *fuel, bool flying)
@@ -253,8 +371,12 @@ static void draw_moving_fuel(const view_t *view, const fuel_t *fuel, bool flying
     const uint8_t half = fuel_size[view->zoom] / 2;
     for (uint8_t i = 0; i < fuel->moving_count; i++) {
         const fuel_moving_t *ball = &fuel->moving[i];
-        if ((ball->flight != 0) == flying)
-            draw_fuel(view->zoom, view_screen_x(view, ball->x >> 8) - half, view_screen_y(view, ball->y >> 8) - half);
+        if ((ball->flight != 0) == flying) {
+            int16_t *moved = frames[back].moved[i];
+            moved[0] = view_screen_x(view, ball->x >> 8) - half;
+            moved[1] = view_screen_y(view, ball->y >> 8) - half;
+            draw_fuel(view->zoom, moved[0], moved[1]);
+        }
     }
 }
 
@@ -269,24 +391,42 @@ static void draw_score(const match_t *match, alliance_t alliance, int x)
     text_centered(buffer, x + 45, 2, C_INK, 2, 2);
 }
 
-static void draw_scoreboard(const view_t *view, const sim_t *sim, uint8_t fps)
+/* Scores and clock. Text is slow, so both bars are only redrawn when one of their figures changes. */
+static void draw_scoreboard(const match_t *match)
+{
+    const uint8_t seconds = match_seconds(match);
+    const uint16_t now[4] = { match->score[0], match->score[1], seconds,
+                              match_hub_active(match, ALLIANCE_BLUE) | match_hub_active(match, ALLIANCE_RED) << 1 };
+    char buffer[8];
+
+    if (!memcmp(frames[back].score, now, sizeof now))
+        return;
+    memcpy(frames[back].score, now, sizeof now);
+    fill(C_BG, 90, 0, VIEW_WIDTH - 180, VIEW_TOP);
+    draw_score(match, ALLIANCE_BLUE, 0);
+    draw_score(match, ALLIANCE_RED, VIEW_WIDTH - 90);
+    boot_sprintf(buffer, "%u:%u%u", seconds / 60u, seconds % 60u / 10u, seconds % 10u); /* no %02u in the OS version */
+    text_centered(buffer, VIEW_WIDTH / 2, 3, C_INK, 2, 2);
+}
+
+static void draw_status(const view_t *view, const sim_t *sim, uint8_t fps)
 {
     static const char *const phases[] = {
         "Ready", "Auto", "Auto", "Transition", "Shift 1", "Shift 2", "Shift 3", "Shift 4", "End game", "Final", "Final",
     };
     static const char *const zooms[] = { "1x", "2x", "4x" };
     const robot_t *robot = &sim->robot;
-    uint8_t seconds = match_seconds(&sim->match);
+    const uint8_t capacity = sim_capacity(robot);
+    const uint16_t now[6] = { robot->fuel, capacity, sim->match.phase, fps, view->zoom, robot->alliance };
     char buffer[24];
 
-    draw_score(&sim->match, ALLIANCE_BLUE, 0);
-    draw_score(&sim->match, ALLIANCE_RED, VIEW_WIDTH - 90);
-    boot_sprintf(buffer, "%u:%u%u", seconds / 60u, seconds % 60u / 10u, seconds % 10u); /* no %02u in the OS version */
-    text_centered(buffer, VIEW_WIDTH / 2, 3, C_INK, 2, 2);
-
+    if (!memcmp(frames[back].status, now, sizeof now))
+        return;
+    memcpy(frames[back].status, now, sizeof now);
+    fill(C_BG, 0, VIEW_BOTTOM, VIEW_WIDTH, GFX_LCD_HEIGHT - VIEW_BOTTOM);
     draw_footer(robot->alliance == ALLIANCE_RED ? "Red" : "Blue");
-    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)sim_capacity(robot));
-    text(buffer, 60, 228, robot->fuel == sim_capacity(robot) ? C_GOLD : C_INK, 1, 1);
+    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)capacity);
+    text(buffer, 60, 228, robot->fuel == capacity ? C_GOLD : C_INK, 1, 1);
     text(phases[sim->match.phase], 156, 228, C_INK, 1, 1);
     boot_sprintf(buffer, "%u fps", (unsigned)fps);
     text(buffer, 238, 228, C_MUTED, 1, 1);
@@ -294,9 +434,8 @@ static void draw_scoreboard(const view_t *view, const sim_t *sim, uint8_t fps)
 }
 
 /* Hopper state in the bottom left of the field, with the reason when the key would do nothing. */
-static void draw_hopper(const sim_t *sim)
+static void draw_hopper(const sim_t *sim, hopper_t state)
 {
-    hopper_t state = sim_hopper(sim);
     const char *label = state == HOPPER_TOO_FULL ? "Hopper up: too full to lower"
                       : state == HOPPER_UNDER_TRENCH ? "Hopper down: under trench"
                       : sim->robot.raised ? "Hopper up" : "Hopper down";
@@ -339,18 +478,87 @@ static void draw_result_panel(const sim_t *sim)
     text_centered("Enter: Play again   Clear: Quit", VIEW_WIDTH / 2, 148, C_MUTED, 1, 1);
 }
 
-void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
+/* The empty field, painting almost nothing twice: filling is most of the work of a frame. */
+static void draw_background(const view_t *view, const match_t *match)
 {
-    const int16_t mid = FIELD_LENGTH / 2, half_line = FIELD_UNITS(1), rail = FIELD_UNITS(3);
-    const match_t *match = &sim->match;
-    const fuel_t *fuel = &sim->fuel;
+    const int16_t mid = FIELD_LENGTH / 2, half_line = FIELD_UNITS(1), rail = FIELD_UNITS(3), zone = FIELD_UNITS(156.6);
+    const int left = view_screen_x(view, 0), right = view_screen_x(view, FIELD_LENGTH);
+    const int top = view_screen_y(view, FIELD_WIDTH + rail), bottom = view_screen_y(view, -rail);
 
-    gfx_FillScreen(C_BG);
-    gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
-    fill_rect(view, C_MUTED, (field_rect_t){ 0, -rail, FIELD_LENGTH, FIELD_WIDTH + rail }); /* guardrails */
-    fill_rect(view, C_CARPET, (field_rect_t){ 0, 0, FIELD_LENGTH, FIELD_WIDTH });
+    scene_count = 0;
+    recording = view->zoom == 0;
+    remember(C_BG, 0, VIEW_TOP, VIEW_WIDTH, VIEW_HEIGHT);
+    if (top > VIEW_TOP)
+        fill(C_BG, 0, VIEW_TOP, VIEW_WIDTH, top - VIEW_TOP);
+    if (bottom < VIEW_BOTTOM)
+        fill(C_BG, 0, bottom, VIEW_WIDTH, VIEW_BOTTOM - bottom);
+    if (left > 0)
+        fill(C_BG, 0, VIEW_TOP, left, VIEW_HEIGHT);
+    if (right < VIEW_WIDTH)
+        fill(C_BG, right, VIEW_TOP, VIEW_WIDTH - right, VIEW_HEIGHT);
+    fill_rect(view, C_MUTED, (field_rect_t){ 0, FIELD_WIDTH, FIELD_LENGTH, FIELD_WIDTH + rail }); /* guardrails */
+    fill_rect(view, C_MUTED, (field_rect_t){ 0, -rail, FIELD_LENGTH, 0 });
+    fill_rect(view, C_CARPET, (field_rect_t){ zone, 0, FIELD_LENGTH - zone, FIELD_WIDTH });
     fill_rect(view, C_INK, (field_rect_t){ mid - half_line, 0, mid + half_line, FIELD_WIDTH });
     draw_elements(view, FIELD_ZONE, FIELD_UPRIGHT, match);
+    recording = false;
+}
+
+/* The hub openings are not rectangles, so the background list does not have them. */
+static void draw_hub_openings(const view_t *view)
+{
+    for (uint8_t i = 0; i < FIELD_ELEMENT_COUNT; i++)
+        if (field_elements[i].kind == FIELD_HUB)
+            for (uint8_t a = ALLIANCE_BLUE; a <= ALLIANCE_RED; a++)
+                draw_hub_opening(view, field_rect(&field_elements[i], a));
+}
+
+/* Notes the pixels the robot covers, whichever way it points. */
+static void note_robot(const view_t *view, const robot_t *robot, int16_t area[4])
+{
+    const int front = robot->spec->length * FIELD_UNITS(0.5) + ARROW_REACH, side = robot->spec->width * FIELD_UNITS(0.5);
+    const int c = abs(trig_cos(robot->heading)), s = abs(trig_sin(robot->heading));
+    const int x = view_screen_x(view, robot->x >> 8), y = view_screen_y(view, robot->y >> 8);
+    int reach_x = view_pixels(view, (front * c + side * s) >> 8) + 3, reach_y = view_pixels(view, (front * s + side * c) >> 8) + 3;
+    if (reach_x < 11) /* the team number can stick out */
+        reach_x = 11;
+    area[0] = x - reach_x;
+    area[1] = y - reach_y;
+    area[2] = x + reach_x + 1;
+    area[3] = y + reach_y + 1;
+}
+
+void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
+{
+    const match_t *match = &sim->match;
+    const fuel_t *fuel = &sim->fuel;
+    const hopper_t hopper = sim_hopper(sim);
+    const uint8_t key = match_hub_active(match, ALLIANCE_BLUE) | match_hub_active(match, ALLIANCE_RED) << 1 |
+                        hopper << 2 | sim->robot.raised << 4;
+    const bool keep = view->zoom == 0 && match->phase != MATCH_READY && match->phase != MATCH_DONE; /* no panel */
+    frame_t *frame = &frames[back];
+    const bool changes_only = keep && frame->field && frame->key == key;
+
+    gfx_Wait(); /* fuel is written straight to the buffer, which may still be on the screen */
+    gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
+    if (changes_only) {
+        restore(frame->robot[0], frame->robot[1], frame->robot[2], frame->robot[3]);
+        for (uint8_t i = 0; i < frame->moving; i++) {
+            const int16_t x = frame->moved[i][0], y = frame->moved[i][1];
+            restore(x, y, x + 3, y + 3);
+        }
+    } else {
+        draw_background(view, match);
+    }
+    if (view->zoom == 0)
+        place_resting_fuel(view, fuel, changes_only);
+    if (changes_only)
+        draw_hub_openings(view);
+    frame->field = keep;
+    frame->key = key;
+    note_robot(view, &sim->robot, frame->robot);
+    frame->moving = fuel->moving_count;
+
     draw_resting_fuel(view, fuel);
     draw_moving_fuel(view, fuel, false);
     draw_robot(view, &sim->robot);
@@ -358,10 +566,12 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     draw_moving_fuel(view, fuel, true);
     gfx_SetClipRegion(0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT);
 
-    draw_hopper(sim);
-    draw_scoreboard(view, sim, fps);
+    draw_hopper(sim, hopper);
+    draw_scoreboard(match);
+    draw_status(view, sim, fps);
     if (match->phase == MATCH_READY)
         draw_start_panel(sim->robot.spec);
     else if (match->phase == MATCH_DONE)
         draw_result_panel(sim);
+    back ^= 1;
 }

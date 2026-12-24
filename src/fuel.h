@@ -15,7 +15,7 @@
 /* Resting fuel is also filed in 64 in square cells, so that only fuel near a robot or in view is looked at. */
 #define FUEL_COLUMNS 11
 #define FUEL_ROWS 5
-#define FUEL_COLUMN(x) ((uint8_t)((uint16_t)(x) >> 9))
+#define FUEL_CELL(x) ((uint8_t)((uint16_t)(x) >> 9))
 #define FUEL_NONE 0xFFFF
 #define FUEL_SOLIDS 8 /* 2 hubs, 4 trench bases, 2 towers */
 

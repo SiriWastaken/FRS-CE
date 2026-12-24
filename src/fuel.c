@@ -21,7 +21,7 @@ int fuel_random(fuel_t *fuel, int limit)
 
 static uint16_t *cell_of(fuel_t *fuel, int x, int y)
 {
-    return &fuel->cells[FUEL_COLUMN(y)][FUEL_COLUMN(x)];
+    return &fuel->cells[FUEL_CELL(y)][FUEL_CELL(x)];
 }
 
 /* Puts resting fuel at a position and files it in that cell. */
@@ -197,8 +197,8 @@ uint8_t fuel_sweep(fuel_t *fuel, const box_t *robot, uint8_t room, bool moved, c
     uint8_t taken = 0;
 
     if (moved) {
-        const uint8_t column0 = FUEL_COLUMN(left > 0 ? left : 0), column1 = FUEL_COLUMN(right < FIELD_LENGTH ? right : FIELD_LENGTH);
-        const uint8_t row0 = FUEL_COLUMN(bottom > 0 ? bottom : 0), row1 = FUEL_COLUMN(top < FIELD_WIDTH ? top : FIELD_WIDTH);
+        const uint8_t column0 = FUEL_CELL(left > 0 ? left : 0), column1 = FUEL_CELL(right < FIELD_LENGTH ? right : FIELD_LENGTH);
+        const uint8_t row0 = FUEL_CELL(bottom > 0 ? bottom : 0), row1 = FUEL_CELL(top < FIELD_WIDTH ? top : FIELD_WIDTH);
         for (uint8_t row = row0; row <= row1; row++)
             for (uint8_t column = column0; column <= column1; column++)
                 taken += sweep_cell(fuel, &fuel->cells[row][column], robot, room - taken, solids);

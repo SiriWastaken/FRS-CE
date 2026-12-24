@@ -17,3 +17,4 @@ check:
 	$(HOST_CC) tests/test_field.c src/field.c src/view.c -o obj/test_field && obj/test_field
 	$(HOST_CC) tests/test_sim.c $(SIM) -lm -o obj/test_sim && obj/test_sim
 	$(HOST_CC) tests/test_robots.c $(SIM) -o obj/test_robots && obj/test_robots
+	$(HOST_CC) -O2 -Itests/host tests/test_render.c src/render_field.c src/draw.c $(SIM) -o obj/test_render && obj/test_render
