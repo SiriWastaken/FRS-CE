@@ -2,7 +2,7 @@
 
 A native C take on the [FRS Simulator](https://frsim.com) for the TI-84 Plus CE family, targeting the 2026 FRC game REBUILT. Runs offline on the calculator. Unofficial.
 
-**Status: v0.7, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.6 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.7 passes its tests on a computer and has **not yet been run on the calculator**.
+**Status: v0.8, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.6 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.7 and v0.8 pass their tests on a computer and have **not yet been run on the calculator**.
 
 ![Layout preview](docs/preview.png)
 
@@ -16,7 +16,7 @@ Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/relea
 export PATH=~/CEdev/bin:$PATH
 make              # bin/FRS-CE.8xp
 make NAME=FRSCE   # same program, plain name (see below)
-make check        # menu, field, camera, physics, fuel, match and robot tests, run on the computer
+make check        # menu, field, camera, physics, fuel, match, robot and drawing tests, run on the computer
 ```
 
 The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
@@ -134,18 +134,18 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 
 | Team | Robot | Speed ft/s | Accel ft/s2 | Push lb | Fire /s | Intake /s | Fuel | On move | Aims with | Pass ft | Size in | Trench |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2910 Jack in the Bot | Re-Blitz | 16.7 | 29 | 130 | 32 | 50 | 55 | 0% | Chassis | 33 | 36 x 36 | Fits |
-| 7558 ALT-F4 | Vanguard | 14.8 | 28 | 132 | 22 | 40 | 65 | 20% | Chassis | 30* | 34 x 34* | Fits |
+| 2910 Jack in the Bot | Re-Blitz | 16.7 | 29 | 130 | 32 | 50 | 55 | 0% | Chassis | 33 | 34 x 34 | Fits |
+| 7558 ALT-F4 | Vanguard | 14.8 | 28 | 132 | 22 | 40 | 65 | 20% | Chassis | 30* | 34 x 34 | Fits |
 | 1690 Orbit | KEPLER | 14.4 | 29 | 130 | 13 | 40 | 50 | 95% | Turret | 30* | 32 x 36 | Fits |
 | 4414 HighTide | RIPCURRENT | 14.1 | 26 | 142 | 14 | 50 | 115 | 90% | Turret | 31 | 32 x 39 | Fits |
 | 1114 Simbotics | Simbot Tim | 13.2 | 26 | 142 | 20 | 40 | 90 | 32% | Chassis | 30* | 30 x 36 | Too tall* |
-| 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis | 30* | 30 x 30* | Fits* |
-| 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Turret | 30* | 36 x 40* | Too tall |
+| 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis | 30* | 32 x 36 | Fits* |
+| 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Turret | 30* | 38 x 40 | Too tall |
 | 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 50-85 | 6% | Chassis* | 30* | 34 x 34 | Hopper down |
 | 254 The Cheesy Poofs | Overload | 14.4 | 29 | 130 | 26 | 40 | 80 | 7% | Chassis | 30* | 32 x 36* | Fits |
-| 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | Turret* | 30* | 34 x 34* | Fits* |
+| 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | 2 turrets | 30* | 34 x 34* | Fits* |
 | 2056 OP Robotics | Desperate Measures | 14.8 | 29 | 130 | 11 | 40 | 65 | 82% | Turret* | 30* | 33 x 37* | Fits* |
-| 2481 Roboteers | Clyde | 14.1 | 24 | 152 | 20 | 40 | 115 | 0% | Chassis* | 30* | 34 x 34* | Too tall* |
+| 2481 Roboteers | Clyde | 14.1 | 24 | 152 | 20 | 40 | 115 | 0% | Chassis | 30* | 28 x 40 | Too tall* |
 | 9999 West Coast Products | Competitive Concept | 14.4 | 34 | 109 | 10 | 18 | 45 | 0% | Chassis* | 30* | 34 x 34 | Fits* |
 | 1833 Team BEAN | Clover | 14.4 | 25 | 150 | 18 | 30 | 65 | 45% | Chassis* | 30* | 31 x 37 | Fits* |
 | 9496 LYNK | Matterhorn | 14.4 | 29 | 130 | 20 | 30 | 80 | 5% | Chassis | 30* | 34 x 34 | Fits |
@@ -153,10 +153,10 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 | 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 45-75 | 50% | Chassis | 30* | 34 x 34* | Hopper down |
 | 6329 The Bucks' Wrath | Roman II | 14.1 | 27 | 140 | 23 | 40 | 80 | 15% | Chassis | 30* | 31 x 37 | Fits |
 | 6328 Mechanical Advantage | DARWIN | 14.1 | 28 | 131 | 16 | 35 | 80 | 49% | Chassis | 30* | 33 x 34 | Fits |
-| 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret* | 30* | 34 x 34* | Fits* |
-| 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Turret | 30* | 34 x 34* | Fits |
-| 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis | 30* | 35 x 35* | Fits* |
-| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 45-75 | 4% | Chassis* | 30* | 34 x 34* | Hopper down |
+| 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret | 30* | 34 x 36* | Fits |
+| 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Turret | 30* | 32 x 34 | Fits |
+| 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis | 30* | 34 x 34 | Fits |
+| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 45-75 | 4% | Chassis | 30* | 34 x 34 | Hopper down |
 
 The performance figures come from the robot pages on [FRS](https://frsim.com). Sizes are front to back by side to side, with bumpers. Anything marked * is an estimate, **not real team data**.
 
@@ -164,27 +164,28 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 
 | Team | Source |
 |---|---|
-| 2910 | [robot code](https://github.com/FRCTeam2910/2026CompetitionRobot-Public) |
-| 1690 | [reveal thread](https://www.chiefdelphi.com/t/orbit-1690-2026-robot-reveal-kepler/515277?page=2) |
+| 359, 1690, 2046, 4946, 7769 | measured, with bumpers, in the team's public Onshape CAD, linked from its Chief Delphi release thread: [359](https://www.chiefdelphi.com/t/team-359-hawaiian-kids-2026-cad-release-q-a/521575), [1690](https://www.chiefdelphi.com/t/frc-orbit-1690-2026-robot-cad-release/520673), [2046](https://www.chiefdelphi.com/t/2046-cad-and-tech-binder-release-2026/523823), [4946](https://www.chiefdelphi.com/t/4946-the-alpha-dogs-2026-cad-and-documentation-release/521568), [7769](https://www.chiefdelphi.com/t/frc-7769-cad-tech-slides-chunk/521008) |
+| 2910 | 33.5 in square in its [CAD](https://www.chiefdelphi.com/t/2910-cad-and-tech-binder-release-2026/521705). One constant in its robot code says 35.6 |
+| 7558 | the 3D model in its [binder](https://binder.team7558.com): 27.5 in square frame |
+| 498 | the drivetrain page shown in its [interview](https://www.youtube.com/watch?v=kO43zXK4Jc0): 27.5 in square frame. The video calls the robot Mild Weasel, FRS calls it Wild Weasel |
+| 2481 | its [interview](https://www.youtube.com/watch?v=phBgiNvrYCc): 21 3/8 x 33 1/2 in frame |
 | 4414 | [team binder](https://2026.team4414.com): 25 x 32 frame with cut rear corners. Which side is the front is inferred |
 | 1114 | [robot code](https://github.com/Simbotics/2026-Simbot-Tim) |
 | 1678 | [robot page](https://www.citruscircuits.org/2026-robot) |
-| 254* | [team binder](https://binder.team254.com/2026/): 25 x 29 frame. Which side is the front is not stated |
-| 2056* | [forum answer](https://www.chiefdelphi.com/raw/502550/187): the year is inferred |
-| 4946* | engineering report in the [CAD release](https://www.chiefdelphi.com/t/4946-the-alpha-dogs-2026-cad-and-documentation-release/521568): a half circle with a flat edge. Its length, and the flat edge being the front, are estimates |
 | 9999 | [WCP code](https://github.com/wcpllc/2026CompetitiveConcept) |
 | 1833 | [robot code](https://github.com/team1833/2026-public) |
 | 9496, 6329 | models made from the teams' CAD in [frc-3d-sim](https://github.com/ryanabraham1/frc-3d-sim) |
 | 6328 | [robot code](https://github.com/Mechanical-Advantage/RobotCode2026Public) |
-| 7769* | swerve module positions in its [robot code](https://github.com/Team7769/2026-Season) |
-| 2046* | the 28 in frame of its earlier [alpha robot](https://www.chiefdelphi.com/t/2046-cad-and-tech-binder-release-2026/523823) |
-| 7558, 118, 2481, 9785, 5460, 125, 359, 498 | nothing found, so a 27 in square frame is used |
+| 254* | [team binder](https://binder.team254.com/2026/): 25 x 29 frame. Which side is the front is not stated |
+| 2056* | [forum answer](https://www.chiefdelphi.com/raw/502550/187): the year is inferred |
+| 125* | the narrow rear is described in its [interview](https://www.youtube.com/watch?v=Kzn_t-LsDB8), without sizes |
+| 118*, 5460*, 9785* | no size found, so a 27 in square frame is used. The two turrets of 118 are in its [interview](https://www.youtube.com/watch?v=Afqf3cBDQfg) |
 
 - **Trench:** 4946 is about 30 in tall, over the 22.25 in limit. For 1114 sources disagree, and for 2481 it is a guess from its 115 fuel.
 - **Hoppers:** 498, 1678 and 5460 have a hopper that adds about 30 fuel when raised, and only fit the trench with it down. The exact split is approximate. It cannot be raised under the trench, or lowered while it holds more than the lower limit.
-- **Aiming:** where nothing was published, robots that score at least 70% on the move get a turret. 5460's real turret only turns 15 to 30 degrees each way, so here it aims with the chassis.
+- **Aiming:** where nothing was published, robots that score at least 70% on the move get a turret. 5460's real turret only turns about 20 degrees each way, so here it aims with the chassis.
 - **Passing:** 30 ft where no figure was listed.
-- **Drawing:** every intake is drawn 9 in past the bumper, since the few published reaches are 8 to 12 in. Shooters are drawn at the rear. Both are only for looks: fuel is picked up at the bumper, and collisions use the full rectangle.
+- **Drawing:** every intake is drawn 9 in past the bumper, since the few published reaches are 8 to 12 in. Turrets are placed as in the CAD for 359, 1690 and 4946, and by eye for the rest. Fixed shooters are drawn at the rear. All of this is only for looks: fuel is picked up at the bumper, and collisions use the full rectangle.
 
 ## Physics
 
@@ -199,15 +200,18 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 26,208 | build output |
-| Code and constants | 26,129 | `z80-none-elf-size` |
-| Static variables | 7,957 mostly the fuel | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 45,916 | build output |
+| Code and constants | 45,837 | `z80-none-elf-size` |
+| Static variables | 14,427 mostly the fuel and what is on screen | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
 
 - The calculator has 256 KB of RAM, but a program does not get all of it. The 60,690-byte region is the budget for simulation state.
 - No dynamic allocation in this code.
 - The eZ80 has no floating-point unit, so the code uses integers only. The screen is redrawn only when something changes.
+- At 1x only what changed since the last frame is repainted. At 2x and 4x the view scrolls, so the whole field is drawn. In a test match on a computer, the pixels written per frame fell from about 210,000 to 6,000 at 1x, and from 250,000 to 87,000 at 2x. The effect on the calculator's frame rate has not been measured.
+- Resting fuel is filed in 64 in grid cells, so only fuel near the robot, or in view at 2x and 4x, is looked at.
+- Compiled with `-O2`, which adds about 15 KB over `-Oz`. Change it in the `makefile` if size matters more.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
 
 ## Limitations
