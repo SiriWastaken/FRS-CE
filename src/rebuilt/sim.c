@@ -7,12 +7,12 @@
 
 /* Tuning shared by every robot. The rest comes from its spec. */
 #define MAX_SPIN    (65536 / SIM_STEPS_PER_SECOND) /* one turn per second */
-#define SPIN_ACCEL  (MAX_SPIN / 8)
+#define SPIN_ACCEL  (MAX_SPIN / 4)
 
 #define MOVING_SPEED SPEED(12)
 #define MISS_OFFSET  FIELD_UNITS(36) /* lands beside the hub */
 #define AIMED        12              /* fires within about 3 degrees: the sine, times 256 */
-#define SHOT_SPEED   75              /* field units per step: 300 in/s across the ground */
+#define SHOT_SPEED   (300 * 8 / SIM_STEPS_PER_SECOND) /* field units per step: 300 in/s across the ground */
 #define PASS_X       FIELD_UNITS(80) /* passes land this far from the robot's own wall */
 #define PRELOAD      8
 #define CHUTE_FUEL   24
@@ -122,12 +122,12 @@ static int aim_spin(const robot_t *robot, int dx, int dy, bool *aimed)
         return sine < 0 ? -MAX_SPIN : MAX_SPIN;
     }
     *aimed = abs(sine) <= AIMED;
-    return abs(sine) <= 1 ? 0 : sine * 5; /* one eighth of the error per step */
+    return abs(sine) <= 1 ? 0 : sine * 10; /* one quarter of the error per step */
 }
 
-/* Fires one fuel at the target.
+/* Fires one fuel at the target. Returns false if too many are already moving.
    ponytail: turrets turn instantly and shots are led perfectly, so only the spec's moving_hits costs accuracy. */
-static void shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
+static bool shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
 {
     fuel_t *fuel = &sim->fuel;
     const int out = robot->alliance == ALLIANCE_RED ? -1 : 1;
@@ -143,10 +143,11 @@ static void shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
         dx = 8 * out; /* from beside the hub, stay on the open side of its net */
 
     uint8_t flight = distance / SHOT_SPEED + 1;
-    if (fuel_launch(fuel, robot->body.x, robot->body.y, (dx << 8) / flight, (dy << 8) / flight, flight)) {
-        robot->fuel--;
-        robot->shot_wait += SIM_STEPS_PER_SECOND;
-    }
+    if (!fuel_launch(fuel, robot->body.x, robot->body.y, (dx << 8) / flight, (dy << 8) / flight, flight))
+        return false;
+    robot->fuel--;
+    robot->shot_wait += SIM_STEPS_PER_SECOND;
+    return true;
 }
 
 static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
@@ -170,8 +171,9 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
         }
     }
     robot->shot_wait = robot->shot_wait > spec->fire_rate ? robot->shot_wait - spec->fire_rate : 0;
-    if (robot->shot_wait < spec->fire_rate && aimed && robot->fuel)
-        shoot(sim, robot, dx, dy, at_hub);
+    while (robot->shot_wait < spec->fire_rate && aimed && robot->fuel) /* fast shooters fire twice in a step */
+        if (!shoot(sim, robot, dx, dy, at_hub))
+            break;
 
     drive_move(&robot->body, drive->x * speed, drive->y * speed, spin, accel, SPIN_ACCEL);
 }
@@ -211,8 +213,8 @@ static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, bool moved)
     uint8_t room = sim_capacity(robot) - robot->fuel;
 
     robot->intake_room += robot->spec->intake_rate;
-    if (robot->intake_room > 3 * SIM_STEPS_PER_SECOND - 1)
-        robot->intake_room = 3 * SIM_STEPS_PER_SECOND - 1; /* at most 2 in one step */
+    if (robot->intake_room > 5 * SIM_STEPS_PER_SECOND - 1)
+        robot->intake_room = 5 * SIM_STEPS_PER_SECOND - 1; /* at most 4 in one step */
     if (room > robot->intake_room / SIM_STEPS_PER_SECOND)
         room = robot->intake_room / SIM_STEPS_PER_SECOND;
     uint8_t taken = fuel_sweep(&sim->fuel, &box, room, moved, sim->solids);
@@ -223,7 +225,7 @@ static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, bool moved)
     bool red = robot->alliance == ALLIANCE_RED;
     int from_wall = red ? FIELD_LENGTH - box.x : box.x;
     int across = (red ? FIELD_WIDTH - box.y : box.y) - FIELD_UNITS(26.22);
-    if (sim->tick % 4 == 0 && sim->chute[robot->alliance] && robot->fuel < sim_capacity(robot) &&
+    if (sim->tick % 2 == 0 && sim->chute[robot->alliance] && robot->fuel < sim_capacity(robot) &&
         from_wall < box_reach(&box) && abs(across) < FIELD_UNITS(16)) {
         sim->chute[robot->alliance]--;
         robot->fuel++;

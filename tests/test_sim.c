@@ -31,6 +31,9 @@ static void run(sim_t *sim, drive_t drive, int steps)
         sim_step(sim, &drive);
 }
 
+/* Steps in a time given in 32nds of a second. */
+#define T(ticks) ((ticks) * SIM_STEPS_PER_SECOND / 32)
+
 /* Moves the robot, in inches, and clears its motion. */
 static robot_t *place(sim_t *sim, double x, double y, double degrees)
 {
@@ -89,20 +92,20 @@ static void test_drive(void)
     begin(&sim, ALLIANCE_BLUE);
     robot_t *r = place(&sim, 250, 60, 30);
 
-    run(&sim, (drive_t){ .x = 1 }, 10); /* 26 ft/s2 */
+    run(&sim, (drive_t){ .x = 1 }, T(10)); /* 26 ft/s2 */
     assert(fabs(speed(r) - 312 * 10 / 32.0) < 2);
-    run(&sim, (drive_t){ .x = 1 }, 15);
+    run(&sim, (drive_t){ .x = 1 }, T(15));
     assert(fabs(speed(r) - 169.2) < 1 && r->body.vy == 0); /* 14.1 ft/s */
     assert(r->body.heading == (angle_t)(30 * 65536 / 360)); /* swerve: heading is independent */
-    run(&sim, idle, 20);
+    run(&sim, idle, T(20));
     assert(speed(r) == 0);
 
     r = place(&sim, 250, 60, 0);
-    run(&sim, (drive_t){ .x = 1, .y = 1 }, 20);
+    run(&sim, (drive_t){ .x = 1, .y = 1 }, T(20));
     assert(fabs(speed(r) - 169.2) < 3);
 
     r = place(&sim, 325, 60, 0);
-    run(&sim, (drive_t){ .turn = 1 }, 12);
+    run(&sim, (drive_t){ .turn = 1 }, T(12));
     assert(r->body.spin > 0 && r->body.heading > 0 && r->body.heading < 0x8000 && speed(r) == 0);
 }
 
@@ -112,19 +115,19 @@ static void test_obstacles(void)
     begin(&sim, ALLIANCE_BLUE);
 
     robot_t *r = place(&sim, 300, 60, 0); /* guardrail */
-    run(&sim, (drive_t){ .y = -1 }, 60);
+    run(&sim, (drive_t){ .y = -1 }, T(60));
     assert(fabs(inches(r->body.y) - 17) < 0.3 && r->body.vy == 0);
 
     r = place(&sim, 120, 158.8, 0); /* hub */
-    run(&sim, (drive_t){ .x = 1 }, 60);
+    run(&sim, (drive_t){ .x = 1 }, T(60));
     assert(fabs(inches(r->body.x) - (158.6 - 17)) < 0.3);
 
     r = place(&sim, 90, 147.47, 0); /* tower */
-    run(&sim, (drive_t){ .x = -1 }, 40);
+    run(&sim, (drive_t){ .x = -1 }, T(40));
     assert(fabs(inches(r->body.x) - (43.5 + 17)) < 0.3);
 
     r = place(&sim, 100, 25, 0); /* under the trench arm */
-    run(&sim, (drive_t){ .x = 1 }, 50);
+    run(&sim, (drive_t){ .x = 1 }, T(50));
     assert(inches(r->body.x) > 230);
 
     robot_spec_t tall = tester; /* a tall robot is stopped by the arm, but not by the bump */
@@ -132,10 +135,10 @@ static void test_obstacles(void)
     sim.robot.spec = &tall;
     for (int side = 0; side < 2; side++) {
         r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 25 : 25, 0);
-        run(&sim, (drive_t){ .x = side ? -1 : 1 }, 50);
+        run(&sim, (drive_t){ .x = side ? -1 : 1 }, T(50));
         assert(fabs((side ? 651.22 - inches(r->body.x) : inches(r->body.x)) - (180.11 - 17)) < 0.3);
         r = place(&sim, side ? 651.22 - 100 : 100, side ? 317.69 - 98.8 : 98.8, 0);
-        run(&sim, (drive_t){ .x = side ? -1 : 1 }, 80);
+        run(&sim, (drive_t){ .x = side ? -1 : 1 }, T(80));
         assert((side ? 651.22 - inches(r->body.x) : inches(r->body.x)) > 230);
     }
     sim.robot.spec = &tester;
@@ -143,7 +146,7 @@ static void test_obstacles(void)
     for (int side = 0; side < 2; side++) { /* over a bump of either colour, slower */
         r = place(&sim, side ? 651.22 - 120 : 120, side ? 317.69 - 98.8 : 98.8, 0);
         int slowest = 1 << 20;
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < T(60); i++) {
             run(&sim, (drive_t){ .x = side ? -1 : 1 }, 1);
             double x = side ? 651.22 - inches(r->body.x) : inches(r->body.x);
             if (x > 185 && x < 200 && abs(r->body.vx) < slowest)
@@ -168,12 +171,12 @@ static void test_hopper(void)
     assert(sim_capacity(r) == 50 && sim_hopper(&sim) == HOPPER_UNDER_TRENCH && !sim_toggle_hopper(&sim));
 
     r = place(&sim, 100, 25, 0); /* lowered, it drives through */
-    run(&sim, (drive_t){ .x = 1 }, 50);
+    run(&sim, (drive_t){ .x = 1 }, T(50));
     assert(inches(r->body.x) > 230);
 
     r = place(&sim, 100, 25, 0);
     assert(sim_toggle_hopper(&sim) && sim_capacity(r) == 85);
-    run(&sim, (drive_t){ .x = 1 }, 50);
+    run(&sim, (drive_t){ .x = 1 }, T(50));
     assert(fabs(inches(r->body.x) - (180.11 - 17)) < 0.3);
 
     r->fuel = 51;
@@ -189,7 +192,7 @@ static void test_hopper(void)
     sim.robot.spec = &spec;
     r = place(&sim, 250, 110, 0);
     r->fuel = 45;
-    run(&sim, (drive_t){ .x = 1 }, 34);
+    run(&sim, (drive_t){ .x = 1 }, T(34));
     assert(r->fuel == 50);
 }
 
@@ -198,9 +201,11 @@ static void test_random_driving(void)
 {
     static sim_t sim;
     robot_spec_t shape = tester;
+    shape.speed = 167; /* the fastest robot */
+    shape.accel = 34;
     for (int kind = 0; kind < 4; kind++) {
-        shape.length = kind & 1 ? 40 : 30;
-        shape.width = kind & 1 ? 30 : 40;
+        shape.length = kind & 1 ? 40 : 28;
+        shape.width = kind & 1 ? 28 : 40;
         shape.tall = kind >= 2;
         begin(&sim, ALLIANCE_BLUE);
         sim_reset(&sim, ALLIANCE_BLUE, &shape);
@@ -289,8 +294,8 @@ static void test_intake(void)
         fuel_reset(&sim.fuel);
         int placed = sim.fuel.ground_count;
         robot_t *r = place(&sim, 250, 110, backwards ? 180 : 0);
-        run(&sim, (drive_t){ .x = 1 }, 34);
-        assert(backwards ? r->fuel == 0 : r->fuel > 35 && r->fuel <= 34 * 50 / 32 + 2); /* front only, 50 a second */
+        run(&sim, (drive_t){ .x = 1 }, T(34));
+        assert(backwards ? r->fuel == 0 : r->fuel > 35 && r->fuel <= 34 * 50 / 32 + 4); /* front only, 50 a second */
         assert(sim.fuel.ground_count == placed - r->fuel);
         /* Whatever was not taken has been pushed out of the robot. */
         box_t b = box(r);
@@ -302,7 +307,7 @@ static void test_intake(void)
     fuel_reset(&sim.fuel);
     robot_t *r = place(&sim, 250, 110, 0);
     r->fuel = 110;
-    run(&sim, (drive_t){ .x = 1 }, 34);
+    run(&sim, (drive_t){ .x = 1 }, T(34));
     assert(r->fuel == 115);
 
     for (int side = 0; side < 2; side++) { /* the outpost feeds its own alliance only */
@@ -311,7 +316,7 @@ static void test_intake(void)
             sim.chute[0] = sim.chute[1] = 24;
             bool red_end = side == own;
             r = red_end ? place(&sim, 651.22 - 17, 317.69 - 26, 0) : place(&sim, 17, 26, 180);
-            run(&sim, idle, 200);
+            run(&sim, idle, T(200));
             assert(r->fuel == (red_end == (side == ALLIANCE_RED) ? 24 : 0));
         }
     }
@@ -330,7 +335,7 @@ static void test_shoot(void)
             run(&sim, (drive_t){ .shoot = true }, 4 * SIM_STEPS_PER_SECOND);
             assert(abs(60 - r->fuel - 4 * 14) <= 1); /* 14 a second */
             assert(r->body.heading == (angle_t)(77 * 65536 / 360)); /* the turret aims, not the robot */
-            run(&sim, (drive_t){ .shoot = true }, 400);
+            run(&sim, (drive_t){ .shoot = true }, T(400));
             assert(r->fuel == 0 && sim.match.score[side] == 60 && sim.match.score[!side] == 0);
             assert(count_fuel(&sim) == 60); /* and it all came back out */
         }
@@ -343,9 +348,9 @@ static void test_shoot(void)
         r->fuel = 100;
         sim.match.steps_left = 65535;
         fuel_clear(&sim.fuel);
-        run(&sim, (drive_t){ .y = i / 40 % 2 ? -1 : 1, .shoot = true }, 1);
+        run(&sim, (drive_t){ .y = i / T(40) % 2 ? -1 : 1, .shoot = true }, 1);
     }
-    int shots = 4000 * 14 / 32;
+    int shots = 4000 * 14 / SIM_STEPS_PER_SECOND;
     printf("  on the move: %d of %d scored\n", sim.match.score[0], shots);
     assert(sim.match.score[0] > shots * 0.87 && sim.match.score[0] < shots * 0.94);
 }
@@ -363,7 +368,7 @@ static void test_chassis_aim(void)
             robot_t *r = place(&sim, side ? 651.22 - 90 : 90, side ? 317.69 - 60 : 60, degrees);
             r->fuel = 20;
             double aim = atan2(158.8 - 60, 182.1 - 90) + side * M_PI;
-            for (int i = 0; i < 200; i++) {
+            for (int i = 0; i < T(200); i++) {
                 int before = r->fuel;
                 run(&sim, (drive_t){ .shoot = true }, 1);
                 double error = remainder(r->body.heading * M_PI / 32768 - aim, 2 * M_PI);
@@ -372,7 +377,7 @@ static void test_chassis_aim(void)
             assert(r->fuel == 0 && sim.match.score[side] == 20);
 
             angle_t before = r->body.heading; /* the turn keys win over aiming */
-            run(&sim, (drive_t){ .shoot = true, .turn = degrees % 60 ? 1 : -1 }, 8);
+            run(&sim, (drive_t){ .shoot = true, .turn = degrees % 60 ? 1 : -1 }, T(8));
             int16_t turned = r->body.heading - before;
             assert(degrees % 60 ? turned > 4000 : turned < -4000);
         }
@@ -389,7 +394,7 @@ static void test_pass(void)
             robot_t *r = place(&sim, side ? 651.22 - x : x, 60, 0);
             r->fuel = 28;
             run(&sim, (drive_t){ .x = side ? 1 : -1, .shoot = true }, 1); /* also while moving */
-            run(&sim, (drive_t){ .shoot = true }, 200);
+            run(&sim, (drive_t){ .shoot = true }, T(200));
             assert(r->fuel == 0 && sim.match.score[0] + sim.match.score[1] == 0 && sim.fuel.ground_count == 28);
             for (int i = 0; i < 28; i++)
                 assert((side ? FIELD_LENGTH - sim.fuel.ground[i].x : sim.fuel.ground[i].x) < 158.6 * 8);
@@ -405,7 +410,7 @@ static void test_far_pass(void)
         begin(&sim, ALLIANCE_BLUE);
         robot_t *r = place(&sim, x, 158.8, 180);
         r->fuel = 40;
-        run(&sim, (drive_t){ .shoot = true }, 300);
+        run(&sim, (drive_t){ .shoot = true }, T(300));
         assert(sim.match.score[ALLIANCE_BLUE] == 0);
     }
 }
@@ -423,7 +428,7 @@ static void test_enabled(void)
         sim.match.phase = phase;
         sim.match.steps_left = 3 * MATCH_STEPS_PER_SECOND;
         int x = r->body.x;
-        run(&sim, held, 20);
+        run(&sim, held, T(20));
         assert((r->body.x != x) == enabled && (r->fuel != 8) == enabled);
     }
 

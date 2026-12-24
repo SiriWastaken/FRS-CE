@@ -4,10 +4,10 @@
 
 #define RADIUS       FIELD_UNITS(2.955) /* 5.91 in across, manual 5.10 */
 #define OPENING      FIELD_UNITS(20.85) /* hub opening, centre to flat */
-#define INTAKE_DEPTH FIELD_UNITS(7.5)   /* more than a robot travels in one step */
+#define INTAKE_DEPTH FIELD_UNITS(12)    /* more than a robot travels in one step */
 #define BUMPER       FIELD_UNITS(3.5)   /* the intake is as wide as the frame inside the bumpers */
-#define EXIT_STEPS   2                  /* between fuel leaving a hub */
-#define STOP_SPEED   256
+#define EXIT_STEPS   1                  /* between fuel leaving a hub */
+#define STOP_SPEED   512
 
 int fuel_random(fuel_t *fuel, int limit)
 {
@@ -252,7 +252,7 @@ static void empty_hubs(fuel_t *fuel)
             continue;
         int x = FIELD_UNITS(182.11 + 23.5) + RADIUS;
         int y = FIELD_WIDTH / 2 + (2 * fuel_random(fuel, 4) - 3) * FIELD_UNITS(5.9);
-        int vx = 4000 + fuel_random(fuel, 5000), vy = fuel_random(fuel, 6001) - 3000; /* 60 to 140 in/s */
+        int vx = 8000 + fuel_random(fuel, 10000), vy = fuel_random(fuel, 12001) - 6000; /* 60 to 140 in/s */
         if (a == ALLIANCE_RED) {
             x = FIELD_LENGTH - x;
             vx = -vx;
@@ -288,8 +288,8 @@ void fuel_step(fuel_t *fuel, const box_t *solids, uint8_t scored[2])
             ball->vx /= 4;
             ball->vy /= 4;
         } else {
-            ball->vx -= ball->vx / 16;
-            ball->vy -= ball->vy / 16;
+            ball->vx -= ball->vx / 8;
+            ball->vy -= ball->vy / 8;
         }
         if (!gone) {
             bool blocked = contain(solids, &x, &y);
