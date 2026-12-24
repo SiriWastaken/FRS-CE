@@ -2,7 +2,7 @@
 
 A native C take on the [FRS Simulator](https://frsim.com) for the TI-84 Plus CE family, targeting the 2026 FRC game REBUILT. Runs offline on the calculator. Unofficial.
 
-**Status: v0.5, single player.** You drive one robot through a full match. Tower climbing and penalties are missing. Confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
+**Status: v0.6, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.5 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.6 passes its tests on a computer and has **not yet been run on the calculator**.
 
 ![Layout preview](docs/preview.png)
 
@@ -16,7 +16,7 @@ Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/relea
 export PATH=~/CEdev/bin:$PATH
 make              # bin/FRS-CE.8xp
 make NAME=FRSCE   # same program, plain name (see below)
-make check        # menu, field, camera, physics, fuel and match tests, run on the computer
+make check        # menu, field, camera, physics, fuel, match and robot tests, run on the computer
 ```
 
 The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
@@ -48,19 +48,19 @@ Back up anything important in RAM first. A crash in any native program can clear
 | Zoom | | Next zoom: 1x, 2x, 4x. The camera follows the robot |
 | Clear | Back; exits from the home screen | Back |
 
-The turret aims by itself, whichever way the robot faces and while it moves. There is no intake key: the robot always takes in fuel at the front, where the white arrow is.
+Robots with a turret aim whichever way they face. The others turn themselves while Alpha is held. There is no intake key: robots always take in fuel at the front, where the white arrow is.
 
 2nd, Mode and Alpha sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
 
 ## Device checklist
 
-1. PLAY REBUILT shows the key list and one robot on the alliance chosen in Settings. Enter starts the match.
+1. PLAY REBUILT opens the robot list. Up and Down show each robot's stats, Enter picks it, and Enter again starts the match on the alliance chosen in Settings.
 2. You drive straight away, in AUTO.
 3. **AUTO lasts 20 seconds by a real clock**, and the whole match 2:46.
 4. At 0:00 the robot stops for 3 seconds, then the timer shows 2:20 and you drive again.
-5. The arrow side picks fuel up, to 115. The other sides push it.
-6. Alpha in your zone scores without turning the robot, also while driving.
-7. Alpha in the neutral zone passes fuel back into your zone.
+5. The arrow side picks fuel up, to the robot's capacity. The other sides push it.
+6. Alpha in your zone scores: 1690 (turret) without turning, 254 (no turret) by turning first.
+7. Alpha in the neutral zone passes fuel back into your zone. 2481 is stopped by the trench but crosses the bumps; 254 fits under.
 8. From 2:10 one hub is dark and has no gold bar under its score.
 9. Note the fps figure at the bottom right at 1x, 2x and 4x, with lots of fuel in view.
 10. At the end your score is shown, and Enter plays again.
@@ -79,7 +79,8 @@ The turret aims by itself, whichever way the robot faces and while it moves. The
 | `src/collide.c` | Rotated-rectangle overlap test. No calculator headers |
 | `src/trig.c` | Integer sine and cosine. No calculator headers |
 | `src/view.c` | Camera: zoom, follow, field-to-screen conversion. No calculator headers |
-| `src/render.c` | Home, settings and about screens |
+| `src/robots.c` | Specs of the 23 robots. No calculator headers |
+| `src/render.c` | Home, robot select, settings and about screens |
 | `src/render_field.c` | Draws the field, robot, fuel and scoreboard through `view.c` |
 | `src/draw.c` | Palette and shared drawing helpers |
 | `src/settings.c` | Saves the alliance in the AppVar `FRSCECFG` |
@@ -125,34 +126,57 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 - The player drives in AUTO, unlike a real match. Crossing the centre line then (rule G403) is not penalised.
 - Fuel does not collide with other fuel, so pushed fuel can stack up. Fuel in the air passes over everything.
 
-## Robot and physics
+## Robots
 
-| Figure | Value | Source |
-|---|---|---|
-| Top speed | 14.1 ft/s | Team 4414 spec supplied by the user |
-| Acceleration | 26 ft/s2 | same |
-| Fire rate | 14 a second | same |
-| Intake rate | 50 a second | same |
-| Capacity | 115 fuel | same |
-| Shooting on the move | 90% go in | same; read as accuracy while driving |
-| Pass range | 31 ft | same ("feeds") |
-| Turning | one turn a second | chosen here |
-| Speed on bumps | 60% | chosen here |
-| Shot speed | 300 in/s | chosen here |
+| Team | Robot | Speed ft/s | Accel ft/s2 | Push lb | Fire /s | Intake /s | Fuel | On move | Aims with | Pass ft | Size in | Trench |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2910 Jack in the Bot | Re-Blitz | 16.7 | 29 | 130 | 32 | 50 | 55 | 0% | Chassis | 33 | 30 x 37* | Fits* |
+| 7558 ALT-F4 | Vanguard | 14.8 | 28 | 132 | 22 | 40 | 65 | 20% | Chassis | 30* | 33 x 35* | Fits* |
+| 1690 Orbit | KEPLER | 14.4 | 29 | 130 | 13 | 40 | 50 | 95% | Turret | 30* | 31 x 31* | Fits* |
+| 4414 HighTide | RIPCURRENT | 14.1 | 26 | 142 | 14 | 50 | 115 | 90% | Turret | 31 | 35 x 34* | Too tall* |
+| 1114 Simbotics | Simbot Tim | 13.2 | 26 | 142 | 20 | 40 | 90 | 32% | Chassis* | 30* | 38 x 31* | Too tall* |
+| 7769 The CREW | CHUNK | 14.4 | 29 | 130 | 16 | 40 | 75 | 20% | Chassis* | 30* | 32 x 37* | Fits* |
+| 4946 The Alpha Dogs | MOTO MOTO | 14.4 | 29 | 130 | 15 | 30 | 100 | 46% | Chassis* | 30* | 36 x 33* | Too tall* |
+| 1678 Citrus Circuits | Limestone | 14.4 | 29 | 130 | 24 | 35 | 85 | 6% | Chassis* | 30* | 37 x 30* | Fits* |
+| 254 The Cheesy Poofs | Overload | 14.4 | 29 | 130 | 26 | 40 | 80 | 7% | Chassis* | 30* | 34 x 33* | Fits* |
+| 118 Robonauts | Artemis | 14.4 | 29 | 130 | 11 | 24 | 50 | 75% | Turret* | 30* | 32 x 30* | Fits* |
+| 2056 OP Robotics | Desperate Measures | 14.8 | 29 | 130 | 11 | 40 | 65 | 82% | Turret* | 30* | 33 x 32* | Fits* |
+| 2481 Roboteers | Clyde | 14.1 | 24 | 152 | 20 | 40 | 115 | 0% | Chassis* | 30* | 39 x 30* | Too tall* |
+| 9999 West Coast Products | Competitive Concept | 14.4 | 34 | 109 | 10 | 18 | 45 | 0% | Chassis* | 30* | 29 x 29* | Fits* |
+| 1833 Team BEAN | Clover | 14.4 | 25 | 150 | 18 | 30 | 65 | 45% | Chassis* | 30* | 30 x 34* | Fits* |
+| 9496 LYNK | Matterhorn | 14.4 | 29 | 130 | 20 | 30 | 80 | 5% | Chassis* | 30* | 36 x 31* | Fits* |
+| 9785 Alectrona | Lickitung | 16.1 | 34 | 109 | 18 | 40 | 65 | 6% | Chassis* | 30* | 29 x 35* | Fits* |
+| 5460 Strike Zone | HELIOS | 14.4 | 29 | 127 | 18 | 45 | 75 | 50% | Chassis* | 30* | 31 x 36* | Fits* |
+| 6329 The Bucks' Wrath | Roman II | 14.1 | 27 | 140 | 23 | 40 | 80 | 15% | Chassis* | 30* | 35 x 31* | Fits* |
+| 6328 Mechanical Advantage | DARWIN | 14.1 | 28 | 131 | 16 | 35 | 80 | 49% | Chassis* | 30* | 34 x 34* | Fits* |
+| 125 NUTRONs | FLUX | 15.1 | 29 | 127 | 12 | 35 | 70 | 70% | Turret* | 30* | 33 x 30* | Fits* |
+| 359 Hawaiian Kids | Poi Pounder XXVII | 14.4 | 29 | 100 | 12 | 30 | 65 | 57% | Chassis* | 30* | 30 x 33* | Fits* |
+| 2046 Bear Metal | Bearricade Mk.II | 14.4 | 29 | 130 | 24 | 40 | 75 | 4% | Chassis* | 30* | 28 x 38* | Fits* |
+| 498 The Cobra Commanders | Wild Weasel | 15.0 | 30 | 125 | 25 | 32 | 75 | 4% | Chassis* | 30* | 35 x 29* | Fits* |
 
-- The spec's 142 lb of push is unused, because there is nothing to push.
-- Shots from a standstill always go in. The turret turns instantly.
-- The robot is a 34 in square: a 27 in frame plus bumpers. That is an assumption, not Team 4414's size. It starts on its starting line, in front of a bump.
+Figures come from the robot pages on [FRS](https://frsim.com). Those marked * are estimates made for this project, **not real team data**:
+
+- **Size:** a different shape for each robot, front to back by side to side, bumpers included, within the 110 in frame perimeter of rule R104.
+- **Trench:** robots that hold 90 fuel or more are taken to be too tall for the 22.25 in trench. They hit its arm and have to use the bumps.
+- **Aiming:** where it was not listed, robots that score at least 70% on the move get a turret.
+- **Passing:** 30 ft where no figure was listed.
+
+## Physics
+
+- "On move" is read as the share of shots that go in while driving. Shots from a standstill always go in. Turrets turn instantly.
+- Push is shown but unused, because there is nothing to push.
+- Chosen here for every robot: one turn a second, 60% speed on bumps, and shots that cross the ground at 300 in/s.
+- Every robot starts with its front bumper on the starting line, in front of a bump.
 - Physics runs at a fixed 32 steps a second, separate from drawing. If a frame takes longer than 4 steps, the robot slows down but the match clock keeps real time.
-- Collisions use a separating axis test, without bounce or spin. The robot fits under the trench arm, and depot barriers do not slow it.
+- Collisions use a separating axis test, without bounce or spin. Depot barriers do not slow robots.
 
 ## Memory and hardware
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 20,050 | build output |
-| Code and constants | 19,970 | `z80-none-elf-size` |
-| Static variables | 7,879, mostly the fuel | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 23,938 | build output |
+| Code and constants | 23,859 | `z80-none-elf-size` |
+| Static variables | 7,957 mostly the fuel | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
 
