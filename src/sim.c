@@ -11,6 +11,7 @@
 
 #define MOVING_SPEED SPEED(12)
 #define MISS_OFFSET  FIELD_UNITS(36) /* lands beside the hub */
+#define AIMED        12              /* fires within about 3 degrees: the sine, times 256 */
 #define SHOT_SPEED   75              /* field units per step: 300 in/s across the ground */
 #define PASS_X       FIELD_UNITS(80) /* passes land this far from the robot's own wall */
 #define PRELOAD      8
@@ -100,40 +101,67 @@ static int extent_y(const box_t *box)
     return (box->hx * abs(box->s) + box->hy * abs(box->c)) >> 8;
 }
 
-/* Fires one fuel from the turret, whichever way the robot faces. In its own alliance zone it shoots
-   at its hub. Elsewhere that is not allowed (G407), so it passes straight back towards the zone.
-   ponytail: the turret turns instantly and leads its shots perfectly, so only the spec's moving_hits costs accuracy. */
-static void shoot(sim_t *sim, robot_t *robot)
+/* Where to shoot from here. In its own alliance zone the robot shoots at its hub. Elsewhere that is not
+   allowed (G407), so it passes straight back towards the zone. Returns true for the hub. */
+static bool find_target(const robot_t *robot, int *dx, int *dy)
+{
+    const bool red = robot->alliance == ALLIANCE_RED;
+    const box_t box = robot_box(robot);
+    const int from_wall = red ? FIELD_LENGTH - box.x : box.x;
+    const bool at_hub = from_wall - extent_x(&box) < FIELD_UNITS(158.6);
+
+    if (at_hub) {
+        *dx = FIELD_UNITS(182.11) - from_wall;
+        *dy = FIELD_WIDTH / 2 - box.y;
+    } else {
+        int range = robot->spec->pass_range * FIELD_UNITS(12);
+        *dx = PASS_X - from_wall;
+        *dy = 0;
+        if (*dx < -range)
+            *dx = -range;
+    }
+    if (red)
+        *dx = -*dx;
+    return at_hub;
+}
+
+static int distance_to(int dx, int dy)
+{
+    int ax = abs(dx), ay = abs(dy);
+    return ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8; /* within 7% */
+}
+
+/* Turn rate that brings the robot's front round to (dx, dy) without overshoot. *aimed is set once it is there. */
+static int aim_spin(const robot_t *robot, int dx, int dy, bool *aimed)
+{
+    int c = trig_cos(robot->heading), s = trig_sin(robot->heading);
+    int distance = distance_to(dx, dy);
+    int sine = distance ? (c * dy - s * dx) / distance : 0;
+
+    if (c * dx + s * dy < 0) { /* facing away */
+        *aimed = false;
+        return sine < 0 ? -MAX_SPIN : MAX_SPIN;
+    }
+    *aimed = abs(sine) <= AIMED;
+    return abs(sine) <= 1 ? 0 : sine * 5; /* one eighth of the error per step */
+}
+
+/* Fires one fuel at the target.
+   ponytail: turrets turn instantly and shots are led perfectly, so only the spec's moving_hits costs accuracy. */
+static void shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
 {
     fuel_t *fuel = &sim->fuel;
-    const bool red = robot->alliance == ALLIANCE_RED;
-    int x = robot->x >> 8;
-    int from_wall = red ? FIELD_LENGTH - x : x;
-    int dx, dy;
+    const int out = robot->alliance == ALLIANCE_RED ? -1 : 1;
 
-    const box_t box = robot_box(robot);
-    const bool at_hub = from_wall - extent_x(&box) < FIELD_UNITS(158.6);
-    if (at_hub) {
-        dx = FIELD_UNITS(182.11) - from_wall;
-        dy = FIELD_WIDTH / 2 - (robot->y >> 8);
-        if (abs(robot->vx) + abs(robot->vy) > MOVING_SPEED && fuel_random(fuel, 100) >= robot->spec->moving_hits)
-            dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* short of the hub, on the robot's side */
-    } else {
-        dx = PASS_X - from_wall;
-        dy = 0;
-        int range = robot->spec->pass_range * FIELD_UNITS(12);
-        if (dx < -range)
-            dx = -range;
-    }
-    int ax = abs(dx), ay = abs(dy);
-    int distance = ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8; /* within 7% */
+    if (at_hub && abs(robot->vx) + abs(robot->vy) > MOVING_SPEED && fuel_random(fuel, 100) >= robot->spec->moving_hits)
+        dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* short of the hub, on the robot's side */
+
+    int distance = distance_to(dx, dy);
     int scatter = distance / 16; /* always inside the hub opening from the alliance zone */
     dx += fuel_random(fuel, 2 * scatter + 1) - scatter;
     dy += fuel_random(fuel, 2 * scatter + 1) - scatter;
-    if (at_hub && dx < 8)
-        dx = 8; /* from beside the hub, stay on the open side of its net */
-    if (red)
-        dx = -dx;
+    if (at_hub && dx * out < 8)
+        dx = 8 * out; /* from beside the hub, stay on the open side of its net */
 
     uint8_t flight = distance / SHOT_SPEED + 1;
     if (fuel_launch(fuel, robot->x, robot->y, (dx << 8) / flight, (dy << 8) / flight, flight)) {
@@ -152,13 +180,20 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     if (drive->x && drive->y)
         speed = speed / 256 * 181; /* same speed on diagonals */
 
+    int spin = drive->turn * MAX_SPIN, dx = 0, dy = 0;
+    bool aimed = drive->shoot, at_hub = false;
+    if (drive->shoot) {
+        at_hub = find_target(robot, &dx, &dy);
+        if (!spec->turret)
+            spin = aim_spin(robot, dx, dy, &aimed);
+    }
     robot->shot_wait = robot->shot_wait > spec->fire_rate ? robot->shot_wait - spec->fire_rate : 0;
-    if (robot->shot_wait < spec->fire_rate && drive->shoot && robot->fuel)
-        shoot(sim, robot);
+    if (robot->shot_wait < spec->fire_rate && aimed && robot->fuel)
+        shoot(sim, robot, dx, dy, at_hub);
 
     robot->vx = approach(robot->vx, drive->x * speed, accel);
     robot->vy = approach(robot->vy, drive->y * speed, accel);
-    robot->spin = approach(robot->spin, drive->turn * MAX_SPIN, SPIN_ACCEL);
+    robot->spin = approach(robot->spin, spin, SPIN_ACCEL);
     robot->x += robot->vx;
     robot->y += robot->vy;
     robot->heading += robot->spin;

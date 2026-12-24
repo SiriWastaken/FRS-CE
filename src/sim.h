@@ -41,7 +41,7 @@ typedef struct {
 /* Swerve command: x, y and turn are -1, 0 or 1. Field-relative; +turn is counter-clockwise. */
 typedef struct {
     int x, y, turn;
-    bool shoot; /* fire the turret: at the hub from the alliance zone, a pass from anywhere else */
+    bool shoot; /* aim and fire: at the hub from the alliance zone, a pass from anywhere else */
 } drive_t;
 
 /* Lays out the field and puts the robot at its start. */

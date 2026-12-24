@@ -10,7 +10,7 @@ static const drive_t idle;
 /* A fixed robot, so that changing the real ones does not change what is tested. */
 static const robot_spec_t tester = {
     .team = "0", .speed = 141, .accel = 26, .fire_rate = 14, .intake_rate = 50, .capacity = 115,
-    .moving_hits = 90, .pass_range = 31, .length = 34, .width = 34,
+    .moving_hits = 90, .pass_range = 31, .turret = true, .length = 34, .width = 34,
 };
 
 /* An endless teleop period with no fuel, for testing the robot alone. */
@@ -296,6 +296,30 @@ static void test_shoot(void)
     assert(sim.match.score[0] > shots * 0.87 && sim.match.score[0] < shots * 0.94);
 }
 
+/* Without a turret the robot turns itself, and only fires once it faces the target. */
+static void test_chassis_aim(void)
+{
+    static sim_t sim;
+    robot_spec_t fixed = tester;
+    fixed.turret = false;
+    for (int side = 0; side < 2; side++) {
+        for (int degrees = 0; degrees < 360; degrees += 30) {
+            begin(&sim, side);
+            sim.robot.spec = &fixed;
+            robot_t *r = place(&sim, side ? 651.22 - 90 : 90, side ? 317.69 - 60 : 60, degrees);
+            r->fuel = 20;
+            double aim = atan2(158.8 - 60, 182.1 - 90) + side * M_PI;
+            for (int i = 0; i < 200; i++) {
+                int before = r->fuel;
+                run(&sim, (drive_t){ .shoot = true, .turn = 1 }, 1);
+                double error = remainder(r->heading * M_PI / 32768 - aim, 2 * M_PI);
+                assert(r->fuel == before || fabs(error) < 0.08);
+            }
+            assert(r->fuel == 0 && sim.match.score[side] == 20);
+        }
+    }
+}
+
 /* From anywhere in the neutral zone, passes land in the robot's own alliance zone. */
 static void test_pass(void)
 {
@@ -376,6 +400,7 @@ int main(void)
     test_clock();
     test_intake();
     test_shoot();
+    test_chassis_aim();
     test_pass();
     test_far_pass();
     test_enabled();
