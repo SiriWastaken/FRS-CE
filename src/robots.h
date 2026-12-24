@@ -1,0 +1,24 @@
+#ifndef ROBOTS_H
+#define ROBOTS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The robots the player can choose. No calculator headers. */
+
+typedef struct {
+    const char *team;
+    uint8_t speed;       /* tenths of a ft/s */
+    uint8_t accel;       /* ft/s2 */
+    uint8_t fire_rate;   /* fuel per second, at most 32 */
+    uint8_t intake_rate; /* fuel per second */
+    uint8_t capacity;    /* fuel */
+    uint8_t moving_hits; /* percent of shots that go in while driving */
+    uint8_t pass_range;  /* ft */
+} robot_spec_t;
+
+#define ROBOT_COUNT 1
+
+extern const robot_spec_t robots[ROBOT_COUNT];
+
+#endif

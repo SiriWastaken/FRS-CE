@@ -9,7 +9,7 @@ include $(shell cedev-config --makefile)
 
 # Runs the hardware-free modules on the host computer.
 HOST_CC = cc -std=c11 -Wall -Wextra -Werror -Isrc
-SIM = src/sim.c src/match.c src/fuel.c src/collide.c src/trig.c src/field.c src/view.c
+SIM = src/sim.c src/robots.c src/match.c src/fuel.c src/collide.c src/trig.c src/field.c src/view.c
 .PHONY: check
 check:
 	@mkdir -p obj
