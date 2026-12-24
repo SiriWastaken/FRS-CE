@@ -43,4 +43,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "9999", "West Coast Products", "Competitive Concept",
       .speed = 144, .accel = 34, .push = 109, .fire_rate = 10, .intake_rate = 18, .capacity = 45, .moving_hits = 0,
       .pass_range = 30, .turret = false, .length = 29, .width = 29, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "1833", "Team BEAN", "Clover",
+      .speed = 144, .accel = 25, .push = 150, .fire_rate = 18, .intake_rate = 30, .capacity = 65, .moving_hits = 45,
+      .pass_range = 30, .turret = false, .length = 30, .width = 34, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
