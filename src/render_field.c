@@ -85,9 +85,10 @@ static void robot_points(const view_t *view, const box_t *pose, const int points
     }
 }
 
-static void fill_square(const view_t *view, const box_t *pose, uint8_t color, int half)
+/* Fills a rectangle centred on the robot, given its half size. */
+static void fill_body(const view_t *view, const box_t *pose, uint8_t color, int hx, int hy)
 {
-    const int corners[4][2] = { { -half, -half }, { half, -half }, { half, half }, { -half, half } };
+    const int corners[4][2] = { { -hx, -hy }, { hx, -hy }, { hx, hy }, { -hx, hy } };
     int p[4][2];
     robot_points(view, pose, corners, p, 4);
     gfx_SetColor(color);
@@ -98,14 +99,14 @@ static void fill_square(const view_t *view, const box_t *pose, uint8_t color, in
 /* Alliance-coloured bumpers, green inside, and an arrow out of the front. */
 static void draw_robot(const view_t *view, const robot_t *robot)
 {
-    static const int arrow[3][2] = {
-        { ROBOT_HALF, -FIELD_UNITS(12) }, { ROBOT_HALF, FIELD_UNITS(12) }, { ROBOT_HALF + FIELD_UNITS(14), 0 },
-    };
+    const int hx = robot->spec->length * FIELD_UNITS(0.5), hy = robot->spec->width * FIELD_UNITS(0.5);
+    const int bumper = FIELD_UNITS(3.5);
+    const int arrow[3][2] = { { hx, -FIELD_UNITS(12) }, { hx, FIELD_UNITS(12) }, { hx + FIELD_UNITS(14), 0 } };
     const box_t pose = { robot->x >> 8, robot->y >> 8, 0, 0, trig_cos(robot->heading), trig_sin(robot->heading) };
     int p[3][2];
 
-    fill_square(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, ROBOT_HALF);
-    fill_square(view, &pose, C_GREEN, FIELD_UNITS(13.5));
+    fill_body(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, hx, hy);
+    fill_body(view, &pose, C_GREEN, hx - bumper, hy - bumper);
     robot_points(view, &pose, arrow, p, 3);
     gfx_SetColor(C_INK);
     gfx_FillTriangle(p[0][0], p[0][1], p[1][0], p[1][1], p[2][0], p[2][1]);

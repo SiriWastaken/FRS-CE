@@ -41,7 +41,7 @@ static double speed(const robot_t *r) { return hypot(r->vx, r->vy) / 2048 * SIM_
 
 static box_t box(const robot_t *r)
 {
-    return (box_t){ r->x >> 8, r->y >> 8, ROBOT_HALF, ROBOT_HALF, trig_cos(r->heading), trig_sin(r->heading) };
+    return (box_t){ r->x >> 8, r->y >> 8, r->spec->length * 4, r->spec->width * 4, trig_cos(r->heading), trig_sin(r->heading) };
 }
 
 /* Fails if the robot is outside the field or inside a structure. */
@@ -49,8 +49,8 @@ static void check_apart(const sim_t *sim)
 {
     contact_t hit;
     box_t a = box(&sim->robot);
-    int extent = (ROBOT_HALF * (abs(a.c) + abs(a.s))) >> 8;
-    assert(a.x >= extent && a.x <= FIELD_LENGTH - extent && a.y >= extent && a.y <= FIELD_WIDTH - extent);
+    int ex = (a.hx * abs(a.c) + a.hy * abs(a.s)) >> 8, ey = (a.hx * abs(a.s) + a.hy * abs(a.c)) >> 8;
+    assert(a.x >= ex && a.x <= FIELD_LENGTH - ex && a.y >= ey && a.y <= FIELD_WIDTH - ey);
     for (int j = 0; j < SIM_SOLIDS; j++)
         assert(!boxes_collide(&a, &sim->solids[j], &hit) || hit.depth <= FIELD_UNITS(3));
 }
@@ -214,7 +214,7 @@ static void test_intake(void)
         /* Whatever was not taken has been pushed out of the robot. */
         box_t b = box(r);
         for (int i = 0; i < sim.fuel.ground_count; i++)
-            assert(abs(sim.fuel.ground[i].x - b.x) > ROBOT_HALF || abs(sim.fuel.ground[i].y - b.y) > ROBOT_HALF);
+            assert(abs(sim.fuel.ground[i].x - b.x) > b.hx || abs(sim.fuel.ground[i].y - b.y) > b.hy);
     }
 
     begin(&sim, ALLIANCE_BLUE); /* stops at capacity */

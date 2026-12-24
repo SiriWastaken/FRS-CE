@@ -15,6 +15,8 @@ typedef struct {
     uint8_t capacity;    /* fuel */
     uint8_t moving_hits; /* percent of shots that go in while driving */
     uint8_t pass_range;  /* ft */
+    uint8_t length;      /* inches with bumpers, front to back */
+    uint8_t width;       /* inches with bumpers */
 } robot_spec_t;
 
 #define ROBOT_COUNT 1

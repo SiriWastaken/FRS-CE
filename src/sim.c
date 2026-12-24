@@ -16,12 +16,11 @@
 #define PRELOAD      8
 #define CHUTE_FUEL   24
 
-#define REACH (ROBOT_HALF * 3 / 2) /* a little over the half diagonal */
-
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
 {
     const bool red = alliance == ALLIANCE_RED;
-    const int x = FIELD_UNITS(141), y = FIELD_UNITS(98.8); /* on the starting line, in front of a bump */
+    /* Front bumper on the starting line, in front of a bump. */
+    const int x = FIELD_UNITS(158) - spec->length * FIELD_UNITS(0.5), y = FIELD_UNITS(98.8);
 
     sim->robot = (robot_t){
         .spec = spec,
@@ -84,6 +83,23 @@ static bool on_bump(const robot_t *robot)
     return false;
 }
 
+static box_t robot_box(const robot_t *robot)
+{
+    return (box_t){ robot->x >> 8, robot->y >> 8, robot->spec->length * FIELD_UNITS(0.5), robot->spec->width * FIELD_UNITS(0.5),
+                    trig_cos(robot->heading), trig_sin(robot->heading) };
+}
+
+/* How far a turned box reaches along each field axis. */
+static int extent_x(const box_t *box)
+{
+    return (box->hx * abs(box->c) + box->hy * abs(box->s)) >> 8;
+}
+
+static int extent_y(const box_t *box)
+{
+    return (box->hx * abs(box->s) + box->hy * abs(box->c)) >> 8;
+}
+
 /* Fires one fuel from the turret, whichever way the robot faces. In its own alliance zone it shoots
    at its hub. Elsewhere that is not allowed (G407), so it passes straight back towards the zone.
    ponytail: the turret turns instantly and leads its shots perfectly, so only the spec's moving_hits costs accuracy. */
@@ -95,7 +111,8 @@ static void shoot(sim_t *sim, robot_t *robot)
     int from_wall = red ? FIELD_LENGTH - x : x;
     int dx, dy;
 
-    const bool at_hub = from_wall - ROBOT_HALF < FIELD_UNITS(158.6);
+    const box_t box = robot_box(robot);
+    const bool at_hub = from_wall - extent_x(&box) < FIELD_UNITS(158.6);
     if (at_hub) {
         dx = FIELD_UNITS(182.11) - from_wall;
         dy = FIELD_WIDTH / 2 - (robot->y >> 8);
@@ -147,12 +164,6 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     robot->heading += robot->spin;
 }
 
-static box_t robot_box(const robot_t *robot)
-{
-    return (box_t){ robot->x >> 8, robot->y >> 8, ROBOT_HALF, ROBOT_HALF,
-                    trig_cos(robot->heading), trig_sin(robot->heading) };
-}
-
 /* Adds `amount` of speed along the normal. */
 static void add_velocity(robot_t *robot, const contact_t *contact, int amount)
 {
@@ -163,9 +174,10 @@ static void add_velocity(robot_t *robot, const contact_t *contact, int amount)
 static void collide_solid(robot_t *robot, const box_t *solid)
 {
     contact_t hit;
-    if (abs((robot->x >> 8) - solid->x) >= REACH + solid->hx || abs((robot->y >> 8) - solid->y) >= REACH + solid->hy)
+    const box_t box = robot_box(robot);
+    const int reach = box_reach(&box);
+    if (abs(box.x - solid->x) >= reach + solid->hx || abs(box.y - solid->y) >= reach + solid->hy)
         return;
-    box_t box = robot_box(robot);
     if (!boxes_collide(&box, solid, &hit))
         return;
 
@@ -193,9 +205,9 @@ static void clamp_axis(int *position, int *velocity, int extent, int size)
 
 static void collide_walls(robot_t *robot)
 {
-    int extent = (ROBOT_HALF * (abs(trig_cos(robot->heading)) + abs(trig_sin(robot->heading)))) >> 8;
-    clamp_axis(&robot->x, &robot->vx, extent, FIELD_LENGTH);
-    clamp_axis(&robot->y, &robot->vy, extent, FIELD_WIDTH);
+    const box_t box = robot_box(robot);
+    clamp_axis(&robot->x, &robot->vx, extent_x(&box), FIELD_LENGTH);
+    clamp_axis(&robot->y, &robot->vy, extent_y(&box), FIELD_WIDTH);
 }
 
 /* Always intaking: fuel at the front goes in, as fast as the intake allows, until the robot is full. */
@@ -218,7 +230,7 @@ static void collect_fuel(sim_t *sim, robot_t *robot, bool moved)
     int from_wall = red ? FIELD_LENGTH - box.x : box.x;
     int across = (red ? FIELD_WIDTH - box.y : box.y) - FIELD_UNITS(26.22);
     if (sim->tick % 4 == 0 && sim->chute[robot->alliance] && robot->fuel < robot->spec->capacity &&
-        from_wall < REACH && abs(across) < FIELD_UNITS(16)) {
+        from_wall < box_reach(&box) && abs(across) < FIELD_UNITS(16)) {
         sim->chute[robot->alliance]--;
         robot->fuel++;
     }

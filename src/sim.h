@@ -17,8 +17,6 @@
 #define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
 #define SIM_SOLIDS FUEL_SOLIDS
 
-#define ROBOT_HALF FIELD_UNITS(17) /* 34 in square with bumpers: a 27 in frame plus 3.5 in a side */
-
 typedef struct {
     const robot_spec_t *spec;
     int x, y;
