@@ -57,6 +57,14 @@ int main(void)
     app.sim.match.score[0] = 5;
     assert(menu_handle(&app, ACTION_SELECT) && app.sim.match.phase == MATCH_AUTO && app.sim.match.score[0] == 0);
 
+    /* The special key moves the hopper, on robots that have one. */
+    assert(!menu_handle(&app, ACTION_SPECIAL));
+    for (uint8_t i = 0; i < ROBOT_COUNT; i++) {
+        app.sim.robot.spec = &robots[i];
+        assert(menu_handle(&app, ACTION_SPECIAL) == (robots[i].hopper != 0));
+        app.sim.robot.raised = false;
+    }
+
     /* Enter (which can be a ghost press) and 2nd (turn) do nothing during a match. */
     assert(!menu_handle(&app, ACTION_SELECT) && !menu_handle(&app, ACTION_SECOND));
     app = (app_t){ .screen = SCREEN_HOME, .alliance = ALLIANCE_RED };

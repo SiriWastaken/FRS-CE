@@ -69,6 +69,8 @@ bool menu_handle(app_t *app, action_t action)
             view_zoom(&app->view);
             return true;
         }
+        if (action == ACTION_SPECIAL)
+            return sim_toggle_hopper(&app->sim);
         if (action == ACTION_SELECT && (phase == MATCH_READY || phase == MATCH_DONE)) {
             sim_reset(&app->sim, app->alliance, &robots[app->robot]);
             sim_start(&app->sim);

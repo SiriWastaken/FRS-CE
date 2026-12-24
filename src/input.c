@@ -6,6 +6,7 @@
 #define BIT_BACK   0x20
 #define BIT_ZOOM   0x40
 #define BIT_SECOND 0x100
+#define BIT_SPECIAL 0x200
 
 action_t input_poll(void)
 {
@@ -22,6 +23,8 @@ action_t input_poll(void)
         now |= BIT_BACK;
     if (kb_Data[1] & kb_Zoom)
         now |= BIT_ZOOM;
+    if (kb_Data[3] & kb_GraphVar)
+        now |= BIT_SPECIAL;
 
     uint16_t pressed = now & ~previous;
     previous = now;
@@ -34,12 +37,13 @@ action_t input_poll(void)
     if (pressed & kb_Left)    return ACTION_LEFT;
     if (pressed & kb_Right)   return ACTION_RIGHT;
     if (pressed & BIT_ZOOM)   return ACTION_ZOOM;
+    if (pressed & BIT_SPECIAL) return ACTION_SPECIAL;
     return ACTION_NONE;
 }
 
-/* Right thumb drives, left thumb turns (2nd, MODE) and shoots (ALPHA, just below).
+/* Right thumb drives, left thumb turns (2nd, MODE), shoots (ALPHA) and moves the hopper (X,T,0,n, beside ALPHA).
    The keypad has no diodes, so three held keys on two rows and two columns make a fourth appear.
-   These three share no column with the arrows. ZOOM does, but only WINDOW, TRACE or GRAPH can appear. */
+   These share no column with the arrows. ZOOM does, but only WINDOW, TRACE or GRAPH can appear. */
 drive_t input_drive(void)
 {
     uint8_t arrows = kb_Data[7];
