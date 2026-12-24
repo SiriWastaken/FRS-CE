@@ -97,7 +97,7 @@ static void draw_robots(const app_t *app)
         first = ROBOT_COUNT - visible;
 
     draw_header();
-    text("SELECT ROBOT", 94, 10, C_INK, 2, 2);
+    text("SELECT ROBOT", 94, 34, C_INK, 2, 2);
     for (uint8_t i = 0; i < visible; i++) {
         int y = 58 + i * 19;
         bool selected = first + i == app->robot;
