@@ -80,7 +80,7 @@ static void draw_home(const app_t *app)
 
 static void stat_row(uint8_t row, const char *label, const char *value)
 {
-    int y = 66 + row * 16;
+    int y = 64 + row * 13;
     text(label, 104, y, C_METAL, 1, 1);
     text(value, 216, y, C_INK, 1, 1);
 }
@@ -97,7 +97,7 @@ static void draw_robots(const app_t *app)
         first = ROBOT_COUNT - visible;
 
     draw_header();
-    text("SELECT ROBOT", 94, 34, C_INK, 2, 2);
+    text("SELECT ROBOT", 84, 10, C_INK, 2, 2);
     for (uint8_t i = 0; i < visible; i++) {
         int y = 58 + i * 19;
         bool selected = first + i == app->robot;
@@ -108,25 +108,31 @@ static void draw_robots(const app_t *app)
         text(robots[first + i].team, MARGIN + 8, y + 2, selected ? C_INK : C_MUTED, 2, 2);
     }
 
+    text(spec->name, 94, 34, C_GOLD, 1, 1);
+    text(spec->robot, 94, 46, C_METAL, 1, 1);
     panel(94, 58, 212, 152);
     boot_sprintf(value, "%u.%u ft/s", spec->speed / 10u, spec->speed % 10u);
     stat_row(0, "Speed", value);
     boot_sprintf(value, "%u ft/s2", (unsigned)spec->accel);
     stat_row(1, "Acceleration", value);
+    boot_sprintf(value, "%u lb", (unsigned)spec->push);
+    stat_row(2, "Push", value);
     boot_sprintf(value, "%u /s", (unsigned)spec->fire_rate);
-    stat_row(2, "Fire rate", value);
+    stat_row(3, "Fire rate", value);
     boot_sprintf(value, "%u /s", (unsigned)spec->intake_rate);
-    stat_row(3, "Intake", value);
+    stat_row(4, "Intake", value);
     boot_sprintf(value, "%u fuel", (unsigned)spec->capacity);
-    stat_row(4, "Capacity", value);
+    stat_row(5, "Capacity", value);
     boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
-    stat_row(5, "Shoot on move", value);
-    boot_sprintf(value, "%u ft", (unsigned)spec->pass_range);
-    stat_row(6, "Pass range", value);
-    boot_sprintf(value, "%u x %u in", (unsigned)spec->length, (unsigned)spec->width);
-    stat_row(7, "Size", value);
-    stat_row(8, "Trench", spec->tall ? "Too tall" : "Fits");
-    draw_footer("Up/Down: Robot   Enter: Play   Clear: Back");
+    stat_row(6, "Shoot on move", value);
+    boot_sprintf(value, "%s%s", spec->turret ? "Turret" : "Chassis", spec->guesses & GUESS_AIM ? " *" : "");
+    stat_row(7, "Aims with", value);
+    boot_sprintf(value, "%u ft%s", (unsigned)spec->pass_range, spec->guesses & GUESS_PASS ? " *" : "");
+    stat_row(8, "Pass range", value);
+    boot_sprintf(value, "%u x %u in *", (unsigned)spec->length, (unsigned)spec->width);
+    stat_row(9, "Size", value);
+    stat_row(10, "Trench", spec->tall ? "Too tall *" : "Fits *");
+    draw_footer("Up/Down: Robot  Enter: Play     * = estimate");
 }
 
 static void toggle_option(const char *label, int x, int y, bool on, uint8_t color)
