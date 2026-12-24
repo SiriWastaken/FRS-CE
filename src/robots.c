@@ -16,4 +16,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "4414", "HighTide", "RIPCURRENT",
       .speed = 141, .accel = 26, .push = 142, .fire_rate = 14, .intake_rate = 50, .capacity = 115, .moving_hits = 90,
       .pass_range = 31, .turret = true, .length = 35, .width = 34, .tall = true, .guesses = 0 },
+    { "1114", "Simbotics", "Simbot Tim",
+      .speed = 132, .accel = 26, .push = 142, .fire_rate = 20, .intake_rate = 40, .capacity = 90, .moving_hits = 32,
+      .pass_range = 30, .turret = false, .length = 38, .width = 31, .tall = true, .guesses = GUESS_AIM | GUESS_PASS },
 };
