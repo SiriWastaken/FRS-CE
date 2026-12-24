@@ -31,4 +31,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "254", "The Cheesy Poofs", "Overload",
       .speed = 144, .accel = 29, .push = 130, .fire_rate = 26, .intake_rate = 40, .capacity = 80, .moving_hits = 7,
       .pass_range = 30, .turret = false, .length = 34, .width = 33, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
+    { "118", "Robonauts", "Artemis",
+      .speed = 144, .accel = 29, .push = 130, .fire_rate = 11, .intake_rate = 24, .capacity = 50, .moving_hits = 75,
+      .pass_range = 30, .turret = true, .length = 32, .width = 30, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
