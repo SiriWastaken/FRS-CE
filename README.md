@@ -2,7 +2,7 @@
 
 A native C take on the [FRS Simulator](https://frsim.com) for the TI-84 Plus CE family, targeting the 2026 FRC game REBUILT. Runs offline on the calculator. Unofficial.
 
-**Status: v0.8, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.6 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.7 and v0.8 pass their tests on a computer and have **not yet been run on the calculator**.
+**Status: v0.9, single player.** Pick one of 23 robots and drive it through a full match. Tower climbing and penalties are missing. v0.6 was confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1; v0.7 to v0.9 pass their tests on a computer and have **not yet been run on the calculator**.
 
 ![Layout preview](docs/preview.png)
 
@@ -46,7 +46,7 @@ Back up anything important in RAM first. A crash in any native program can clear
 | Alpha (held) | | Shoot at your hub from your alliance zone; pass fuel back to the zone from anywhere else |
 | Enter | Select | Start the match; play again at the end |
 | X,T,θ,n | | Raise or lower the hopper (498, 1678 and 5460) |
-| Zoom | | Next zoom: 1x, 2x, 4x. The camera follows the robot |
+| Zoom | | Next zoom: 1x, 2x, 4x. At 2x and 4x the camera stands still, and jumps ahead when the robot nears an edge |
 | Clear | Back; exits from the home screen | Back |
 
 Robots with a turret aim whichever way they face. The others turn themselves while Alpha is held, unless you are turning with 2nd or Mode. There is no intake key: robots always take in fuel at the front, where the white arrow is.
@@ -63,7 +63,7 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 6. Alpha in your zone scores: 1690 (turret) without turning, 254 (no turret) by turning first.
 7. Alpha in the neutral zone passes fuel back into your zone. 2481 is stopped by the trench but crosses the bumps; 254 fits under.
 8. From 2:10 one hub is dark and has no gold bar under its score.
-9. Note the fps figure at the bottom right at 1x, 2x and 4x, with lots of fuel in view.
+9. Drive around for about 20 seconds each at 1x, 2x and 4x. No trails, flicker or missing pieces should be left behind the robot or the fuel. Then press Clear twice, choose ABOUT and press Enter: the **Timings** screen shows the milliseconds each part of a frame takes at each zoom.
 10. At the end your score is shown, and Enter plays again.
 
 11. The team number is readable on the robot at every zoom.
@@ -71,24 +71,29 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 
 ## Structure
 
-| File | Job |
-|---|---|
-| `src/main.c` | Start-up, main loop, exit |
-| `src/menu.c` | Screens, selection, settings state. No calculator headers |
-| `src/input.c` | Keypad to actions, one per press |
-| `src/field.c` | REBUILT geometry in field units. No calculator headers |
-| `src/match.c` | Match clock, hub shifts, score. No calculator headers |
-| `src/fuel.c` | Loose, rolling and flying fuel; intake contact; hub exits. No calculator headers |
-| `src/sim.c` | The robot: swerve driving, collisions, intake, shooting and passing. No calculator headers |
-| `src/collide.c` | Rotated-rectangle overlap test. No calculator headers |
-| `src/trig.c` | Integer sine and cosine. No calculator headers |
-| `src/view.c` | Camera: zoom, follow, field-to-screen conversion. No calculator headers |
-| `src/robots.c` | Specs of the 23 robots. No calculator headers |
-| `src/render.c` | Home, robot select, settings and about screens |
-| `src/render_field.c` | Draws the field, robot, fuel and scoreboard through `view.c` |
-| `src/draw.c` | Palette and shared drawing helpers |
-| `src/settings.c` | Saves the alliance in the AppVar `FRSCECFG` |
-| `tests/` | Host tests for every module without calculator headers |
+| Folder | File | Job |
+|---|---|---|
+| `src/app` | `main.c` | Start-up, main loop, exit |
+| | `menu.c` | Screens, selection, settings state |
+| | `input.c` | Keypad to actions, one per press |
+| | `settings.c` | Saves the alliance in the AppVar `FRSCECFG` |
+| `src/engine` | `drive.c` | Swerve driving, and being stopped by structures and walls |
+| | `collide.c` | Rotated-rectangle overlap test |
+| | `trig.c` | Integer sine and cosine |
+| | `view.c` | Camera: zoom, following, field-to-screen conversion |
+| | `timing.c` | Measures the parts of a frame for the Timings screen |
+| `src/rebuilt` | `field.c` | REBUILT geometry in field units |
+| | `match.c` | Match clock, hub shifts, score |
+| | `fuel.c` | Resting, rolling and flying fuel; intake contact; hub exits |
+| | `robots.c` | Specs of the 23 robots |
+| | `sim.c` | One step of the game: intake, shooting, passing, hopper |
+| `src/draw` | `draw.c` | Palette and shared drawing helpers |
+| | `render.c` | Home, robot select, settings, about and timings screens |
+| | `render_field.c` | The field screen: decides what has to be repainted |
+| | `render_background.c`, `render_fuel.c`, `render_robot.c`, `render_bars.c` | Its parts |
+| `tests` | | Host tests. `tests/host` stands in for the calculator's graphics library |
+
+`src/engine` and `src/rebuilt` use no calculator headers. The engine knows nothing about REBUILT except the field size and alliances in `field.h`, so another game would bring its own folder in place of `src/rebuilt`.
 
 ## Field
 
@@ -128,6 +133,7 @@ Sources: the [2026 game manual](https://firstfrc.blob.core.windows.net/frc2026/M
 - Rule G407 is enforced: outside its alliance zone the robot cannot shoot at its hub, so it passes instead. The net behind each hub stops fuel that comes from the neutral zone side.
 - With no opponent, scoring in AUTO always turns your own hub off first, in shifts 1 and 3.
 - The player drives in AUTO, unlike a real match. Crossing the centre line then (rule G403) is not penalised.
+- Fuel at rest is stored and drawn as a count per 12 in square: one or two are drawn as balls, three or more as a full block. Fuel moves to the middle of its square when it stops. Counts and scores stay exact.
 - Fuel does not collide with other fuel, so pushed fuel can stack up. Fuel in the air passes over everything.
 
 ## Robots
@@ -193,25 +199,25 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 - Push is shown but unused, because there is nothing to push.
 - Chosen here for every robot: one turn a second, 60% speed on bumps, and shots that cross the ground at 300 in/s.
 - Every robot starts with its front bumper on the starting line, in front of a bump.
-- Physics runs at a fixed 32 steps a second, separate from drawing. If a frame takes longer than 4 steps, the robot slows down but the match clock keeps real time.
+- Physics runs at a fixed 16 steps a second, separate from drawing, so nothing moves more than 16 times a second. Below 4 frames a second the robot slows down, but the match clock keeps real time.
 - Collisions use a separating axis test, without bounce or spin. Depot barriers do not slow robots.
 
 ## Memory and hardware
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 45,916 | build output |
-| Code and constants | 45,837 | `z80-none-elf-size` |
-| Static variables | 14,427 mostly the fuel and what is on screen | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 51,402 | build output |
+| Code and constants | 51,325 | `z80-none-elf-size` |
+| Static variables | 31,870, of which 24,027 is the saved robot picture | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
 
 - The calculator has 256 KB of RAM, but a program does not get all of it. The 60,690-byte region is the budget for simulation state.
 - No dynamic allocation in this code.
 - The eZ80 has no floating-point unit, so the code uses integers only. The screen is redrawn only when something changes.
-- At 1x only what changed since the last frame is repainted. At 2x and 4x the view scrolls, so the whole field is drawn. In a test match on a computer, the pixels written per frame fell from about 210,000 to 6,000 at 1x, and from 250,000 to 87,000 at 2x. The effect on the calculator's frame rate has not been measured.
-- Resting fuel is filed in 64 in grid cells, so only fuel near the robot, or in view at 2x and 4x, is looked at.
-- Compiled with `-O2`, which adds about 15 KB over `-Oz`. Change it in the `makefile` if size matters more.
+- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. That is work, not speed: the effect on the calculator has not been measured.
+- A picture of the robot is saved while it is not turning. For drawing, its direction is rounded to 1/128 of a turn.
+- Files that run every frame are compiled with `-O2`, the rest with `-Oz`. A program can be about 64 KB at most.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
 
 ## Limitations
@@ -220,6 +226,6 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 - It does not power off when idle. Exit when you are done.
 - The alliance setting is kept in RAM, so a RAM reset clears it.
 - No tower climbing, penalties or ranking points yet.
-- The frame rate has not been measured yet. The game shows it at the bottom right.
+- The frame rate is shown at the bottom right, up to 16. It has not been recorded for this version.
 - Single player, with no other robots.
 - Not reproduced: the 3D robot, the Mona Sans font, transparency, multiplayer, ranked, leaderboards, accounts, replays, the seasonal theme and sponsor branding.
