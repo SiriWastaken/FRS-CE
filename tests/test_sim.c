@@ -20,7 +20,7 @@ static void begin(sim_t *sim, alliance_t alliance)
     sim_reset(sim, alliance, &tester);
     sim->match.phase = MATCH_END_GAME;
     sim->match.steps_left = 65535;
-    sim->fuel.ground_count = 0;
+    fuel_clear(&sim->fuel);
     sim->chute[0] = sim->chute[1] = 0;
     sim->robot.fuel = 0;
 }
@@ -216,8 +216,22 @@ static void test_random_driving(void)
     }
 }
 
+/* Every resting fuel is filed once, in the cell it lies in. */
+static void check_cells(const fuel_t *fuel)
+{
+    int filed = 0;
+    for (int row = 0; row < FUEL_ROWS; row++)
+        for (int column = 0; column < FUEL_COLUMNS; column++)
+            for (uint16_t i = fuel->cells[row][column]; i != FUEL_NONE; i = fuel->next[i]) {
+                assert(i < fuel->ground_count && ++filed <= fuel->ground_count);
+                assert(fuel->ground[i].x / 512 == column && fuel->ground[i].y / 512 == row);
+            }
+    assert(filed == fuel->ground_count);
+}
+
 static int count_fuel(const sim_t *sim)
 {
+    check_cells(&sim->fuel);
     int total = sim->fuel.ground_count + sim->fuel.moving_count;
     for (int a = 0; a < 2; a++)
         total += sim->chute[a] + sim->fuel.hub_queue[a];
@@ -328,7 +342,7 @@ static void test_shoot(void)
     for (int i = 0; i < 4000; i++) {
         r->fuel = 100;
         sim.match.steps_left = 65535;
-        sim.fuel.ground_count = 0;
+        fuel_clear(&sim.fuel);
         run(&sim, (drive_t){ .y = i / 40 % 2 ? -1 : 1, .shoot = true }, 1);
     }
     int shots = 4000 * 14 / 32;

@@ -19,9 +19,46 @@ int fuel_random(fuel_t *fuel, int limit)
     return s % limit;
 }
 
+static uint16_t *cell_of(fuel_t *fuel, int x, int y)
+{
+    return &fuel->cells[FUEL_COLUMN(y)][FUEL_COLUMN(x)];
+}
+
+/* Puts resting fuel at a position and files it in that cell. */
+static void file_ground(fuel_t *fuel, uint16_t i, int x, int y)
+{
+    uint16_t *cell = cell_of(fuel, x, y);
+    fuel->ground[i] = (fuel_ground_t){ x, y };
+    fuel->next[i] = *cell;
+    *cell = i;
+}
+
 static void add_ground(fuel_t *fuel, int x, int y)
 {
-    fuel->ground[fuel->ground_count++] = (fuel_ground_t){ x, y };
+    file_ground(fuel, fuel->ground_count++, x, y);
+}
+
+/* The link that points at a fuel in its cell. */
+static uint16_t *link_to(fuel_t *fuel, uint16_t i)
+{
+    uint16_t *link = cell_of(fuel, fuel->ground[i].x, fuel->ground[i].y);
+    while (*link != i)
+        link = &fuel->next[*link];
+    return link;
+}
+
+/* Removes the fuel that `link` points at and moves the last one into its place. Returns the link to carry on from. */
+static uint16_t *remove_ground(fuel_t *fuel, uint16_t *link)
+{
+    const uint16_t i = *link, last = --fuel->ground_count;
+
+    *link = fuel->next[i];
+    if (i == last)
+        return link;
+    *link_to(fuel, last) = i;
+    fuel->ground[i] = fuel->ground[last];
+    fuel->next[i] = fuel->next[last];
+    return link == &fuel->next[last] ? &fuel->next[i] : link;
 }
 
 /* Adds a block of fuel centred on a point, slightly out of line as on a real field. */
@@ -34,13 +71,21 @@ static void add_block(fuel_t *fuel, int cx, int cy, uint8_t columns, uint8_t row
                        cy + (2 * j - rows + 1) * pitch / 2 + fuel_random(fuel, 7) - 3);
 }
 
+void fuel_clear(fuel_t *fuel)
+{
+    fuel->ground_count = 0;
+    for (uint8_t row = 0; row < FUEL_ROWS; row++)
+        for (uint8_t column = 0; column < FUEL_COLUMNS; column++)
+            fuel->cells[row][column] = FUEL_NONE;
+}
+
 void fuel_reset(fuel_t *fuel)
 {
     const int depot_x = FIELD_UNITS(12), depot_y = FIELD_UNITS(234.775);
     /* Half of a 12 x 34 block, plus half of the 2 in gap its divider leaves. */
     const int half = FIELD_UNITS(17 * 5.91 / 2 + 1);
 
-    fuel->ground_count = 0;
+    fuel_clear(fuel);
     fuel->moving_count = 0;
     fuel->hub_queue[0] = fuel->hub_queue[1] = 0;
     fuel->hub_timer = 0;
@@ -48,7 +93,8 @@ void fuel_reset(fuel_t *fuel)
         fuel->seed = 610;
     add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 - half, 12, 17);
     add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 + half, 12, 17);
-    fuel->ground_count -= 8;
+    for (uint8_t i = 0; i < 8; i++)
+        remove_ground(fuel, link_to(fuel, fuel->ground_count - 1));
     add_block(fuel, depot_x, depot_y, 4, 6);
     add_block(fuel, FIELD_LENGTH - depot_x, FIELD_WIDTH - depot_y, 4, 6);
 }
@@ -111,6 +157,38 @@ static touch_t touch(const box_t *robot, bool room, int *x, int *y)
     return TOUCH_PUSHED;
 }
 
+/* fuel_sweep for the resting fuel in one cell. Pushed fuel can move to a cell that is swept later, which is harmless. */
+static uint8_t sweep_cell(fuel_t *fuel, uint16_t *link, const box_t *robot, uint8_t room, const box_t *solids)
+{
+    const int reach = box_reach(robot) + RADIUS;
+    const int16_t left = robot->x - reach, right = robot->x + reach, bottom = robot->y - reach, top = robot->y + reach;
+    uint8_t taken = 0;
+
+    while (*link != FUEL_NONE) {
+        const uint16_t i = *link;
+        const fuel_ground_t *ball = &fuel->ground[i];
+        int x = ball->x, y = ball->y;
+        touch_t result = ball->x < left || ball->x > right || ball->y < bottom || ball->y > top
+                             ? TOUCH_NONE : touch(robot, taken < room, &x, &y);
+        if (result == TOUCH_TAKEN) {
+            taken++;
+            link = remove_ground(fuel, link);
+            continue;
+        }
+        if (result == TOUCH_PUSHED) {
+            contain(solids, &x, &y);
+            if (cell_of(fuel, x, y) != cell_of(fuel, ball->x, ball->y)) {
+                *link = fuel->next[i];
+                file_ground(fuel, i, x, y);
+                continue;
+            }
+            fuel->ground[i] = (fuel_ground_t){ x, y };
+        }
+        link = &fuel->next[i];
+    }
+    return taken;
+}
+
 uint8_t fuel_sweep(fuel_t *fuel, const box_t *robot, uint8_t room, bool moved, const box_t *solids)
 {
     const int reach = box_reach(robot) + RADIUS;
@@ -119,28 +197,11 @@ uint8_t fuel_sweep(fuel_t *fuel, const box_t *robot, uint8_t room, bool moved, c
     uint8_t taken = 0;
 
     if (moved) {
-        /* Runs for every resting fuel on every step, so the common case is one 16-bit comparison. */
-        const uint16_t first = left > 0 ? left : 0, span = right - first;
-        fuel_ground_t *ball = fuel->ground, *end = ball + fuel->ground_count;
-        while (ball < end) {
-            if ((uint16_t)(ball->x - first) > span) {
-                ball++;
-                continue;
-            }
-            int x = ball->x, y = ball->y;
-            touch_t result = y < bottom || y > top ? TOUCH_NONE : touch(robot, taken < room, &x, &y);
-            if (result == TOUCH_TAKEN) {
-                taken++;
-                *ball = *--end;
-                continue;
-            }
-            if (result == TOUCH_PUSHED) {
-                contain(solids, &x, &y);
-                *ball = (fuel_ground_t){ x, y };
-            }
-            ball++;
-        }
-        fuel->ground_count = end - fuel->ground;
+        const uint8_t column0 = FUEL_COLUMN(left > 0 ? left : 0), column1 = FUEL_COLUMN(right < FIELD_LENGTH ? right : FIELD_LENGTH);
+        const uint8_t row0 = FUEL_COLUMN(bottom > 0 ? bottom : 0), row1 = FUEL_COLUMN(top < FIELD_WIDTH ? top : FIELD_WIDTH);
+        for (uint8_t row = row0; row <= row1; row++)
+            for (uint8_t column = column0; column <= column1; column++)
+                taken += sweep_cell(fuel, &fuel->cells[row][column], robot, room - taken, solids);
     }
 
     for (uint8_t i = 0; i < fuel->moving_count;) {
