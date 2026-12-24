@@ -7,11 +7,17 @@
 
 static const drive_t idle;
 
+/* A fixed robot, so that changing the real ones does not change what is tested. */
+static const robot_spec_t tester = {
+    .team = "0", .speed = 141, .accel = 26, .fire_rate = 14, .intake_rate = 50, .capacity = 115,
+    .moving_hits = 90, .pass_range = 31, .length = 34, .width = 34,
+};
+
 /* An endless teleop period with no fuel, for testing the robot alone. */
 static void begin(sim_t *sim, alliance_t alliance)
 {
     *sim = (sim_t){ 0 };
-    sim_reset(sim, alliance, robots);
+    sim_reset(sim, alliance, &tester);
     sim->match.phase = MATCH_END_GAME;
     sim->match.steps_left = 65535;
     sim->fuel.ground_count = 0;
@@ -121,7 +127,7 @@ static void test_obstacles(void)
     run(&sim, (drive_t){ .x = 1 }, 50);
     assert(inches(r->x) > 230);
 
-    robot_spec_t tall = robots[0]; /* a tall robot is stopped by the arm, but not by the bump */
+    robot_spec_t tall = tester; /* a tall robot is stopped by the arm, but not by the bump */
     tall.tall = true;
     sim.robot.spec = &tall;
     for (int side = 0; side < 2; side++) {
@@ -132,7 +138,7 @@ static void test_obstacles(void)
         run(&sim, (drive_t){ .x = side ? -1 : 1 }, 80);
         assert((side ? 651.22 - inches(r->x) : inches(r->x)) > 230);
     }
-    sim.robot.spec = robots;
+    sim.robot.spec = &tester;
 
     for (int side = 0; side < 2; side++) { /* over a bump of either colour, slower */
         r = place(&sim, side ? 651.22 - 120 : 120, side ? 317.69 - 98.8 : 98.8, 0);
@@ -151,7 +157,7 @@ static void test_obstacles(void)
 static void test_random_driving(void)
 {
     static sim_t sim;
-    robot_spec_t shape = robots[0];
+    robot_spec_t shape = tester;
     for (int kind = 0; kind < 4; kind++) {
         shape.length = kind & 1 ? 39 : 30;
         shape.width = kind & 1 ? 30 : 39;
@@ -339,7 +345,7 @@ static void test_enabled(void)
     }
 
     /* Skipped steps still run the clock. */
-    sim_reset(&sim, ALLIANCE_BLUE, robots);
+    sim_reset(&sim, ALLIANCE_BLUE, &tester);
     sim_start(&sim);
     for (int i = 0; i < 20 * MATCH_STEPS_PER_SECOND; i++)
         i % 3 ? sim_skip(&sim) : (void)sim_step(&sim, &idle);
@@ -351,7 +357,7 @@ static void test_match(void)
 {
     static sim_t sim;
     for (int game = 0; game < 12; game++) {
-        sim_reset(&sim, game % 2, robots);
+        sim_reset(&sim, game % 2, &tester);
         assert(count_fuel(&sim) == FUEL_TOTAL && !sim_step(&sim, &idle));
         sim_start(&sim);
         drive_t drive = idle;
