@@ -8,6 +8,7 @@
 #include "field.h"
 #include "fuel.h"
 #include "match.h"
+#include "robots.h"
 #include "trig.h"
 
 /* The robot, its physics and the rules that tie them to the fuel and the match. No calculator headers and no drawing.
@@ -15,11 +16,11 @@
 
 #define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
 #define SIM_SOLIDS FUEL_SOLIDS
-#define SIM_CAPACITY 115 /* fuel the robot can hold */
 
 #define ROBOT_HALF FIELD_UNITS(17) /* 34 in square with bumpers: a 27 in frame plus 3.5 in a side */
 
 typedef struct {
+    const robot_spec_t *spec;
     int x, y;
     int vx, vy;
     angle_t heading;
@@ -46,7 +47,7 @@ typedef struct {
 } drive_t;
 
 /* Lays out the field and puts the robot at its start. */
-void sim_reset(sim_t *sim, alliance_t alliance);
+void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec);
 
 /* Starts the match from the starting layout. */
 void sim_start(sim_t *sim);

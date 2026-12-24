@@ -24,6 +24,7 @@ typedef struct {
     screen_t screen;
     uint8_t selected; /* index into home_items */
     alliance_t alliance;
+    uint8_t robot; /* index into robots */
     /* SCREEN_GAME */
     view_t view;
     sim_t sim;

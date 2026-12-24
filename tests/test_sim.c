@@ -11,7 +11,7 @@ static const drive_t idle;
 static void begin(sim_t *sim, alliance_t alliance)
 {
     *sim = (sim_t){ 0 };
-    sim_reset(sim, alliance);
+    sim_reset(sim, alliance, robots);
     sim->match.phase = MATCH_END_GAME;
     sim->match.steps_left = 65535;
     sim->fuel.ground_count = 0;
@@ -318,7 +318,7 @@ static void test_enabled(void)
     }
 
     /* Skipped steps still run the clock. */
-    sim_reset(&sim, ALLIANCE_BLUE);
+    sim_reset(&sim, ALLIANCE_BLUE, robots);
     sim_start(&sim);
     for (int i = 0; i < 20 * MATCH_STEPS_PER_SECOND; i++)
         i % 3 ? sim_skip(&sim) : (void)sim_step(&sim, &idle);
@@ -330,7 +330,7 @@ static void test_match(void)
 {
     static sim_t sim;
     for (int game = 0; game < 12; game++) {
-        sim_reset(&sim, game % 2);
+        sim_reset(&sim, game % 2, robots);
         assert(count_fuel(&sim) == FUEL_TOTAL && !sim_step(&sim, &idle));
         sim_start(&sim);
         drive_t drive = idle;
@@ -338,7 +338,7 @@ static void test_match(void)
             if (rand() % 20 == 0)
                 drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, rand() % 3 == 0 };
             sim_step(&sim, &drive);
-            assert(count_fuel(&sim) == FUEL_TOTAL && sim.robot.fuel <= SIM_CAPACITY);
+            assert(count_fuel(&sim) == FUEL_TOTAL && sim.robot.fuel <= sim.robot.spec->capacity);
             check_apart(&sim);
         }
     }

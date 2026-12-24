@@ -20,7 +20,7 @@ static bool handle_home(app_t *app, action_t action)
         app->screen = home_items[app->selected].target;
         if (app->screen == SCREEN_GAME) {
             view_reset(&app->view);
-            sim_reset(&app->sim, app->alliance);
+            sim_reset(&app->sim, app->alliance, &robots[app->robot]);
         }
         return true;
     case ACTION_BACK:
@@ -52,7 +52,7 @@ bool menu_handle(app_t *app, action_t action)
             return true;
         }
         if (action == ACTION_SELECT && (phase == MATCH_READY || phase == MATCH_DONE)) {
-            sim_reset(&app->sim, app->alliance);
+            sim_reset(&app->sim, app->alliance, &robots[app->robot]);
             sim_start(&app->sim);
             return true;
         }

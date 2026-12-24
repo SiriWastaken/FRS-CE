@@ -215,8 +215,8 @@ static void draw_scoreboard(const view_t *view, const sim_t *sim, uint8_t fps)
     text_centered(buffer, VIEW_WIDTH / 2, 3, C_INK, 2, 2);
 
     draw_footer(robot->alliance == ALLIANCE_RED ? "Red" : "Blue");
-    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)SIM_CAPACITY);
-    text(buffer, 60, 228, robot->fuel == SIM_CAPACITY ? C_GOLD : C_INK, 1, 1);
+    boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)robot->spec->capacity);
+    text(buffer, 60, 228, robot->fuel == robot->spec->capacity ? C_GOLD : C_INK, 1, 1);
     text(phases[sim->match.phase], 156, 228, C_INK, 1, 1);
     boot_sprintf(buffer, "%u fps", (unsigned)fps);
     text(buffer, 238, 228, C_MUTED, 1, 1);
