@@ -6,7 +6,7 @@
 #include "draw.h"
 #include "render_field.h"
 
-#define VERSION "v0.5"
+#define VERSION "v0.6"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
