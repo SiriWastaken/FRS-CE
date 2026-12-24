@@ -132,9 +132,10 @@ static void draw_robots(const app_t *app)
     stat_row(7, "Aims with", value);
     boot_sprintf(value, "%u ft%s", (unsigned)spec->pass_range, spec->guesses & GUESS_PASS ? " *" : "");
     stat_row(8, "Pass range", value);
-    boot_sprintf(value, "%u x %u in *", (unsigned)spec->length, (unsigned)spec->width);
+    boot_sprintf(value, "%u x %u in%s", (unsigned)spec->length, (unsigned)spec->width, spec->guesses & GUESS_SIZE ? " *" : "");
     stat_row(9, "Size", value);
-    stat_row(10, "Trench", spec->tall ? "Too tall *" : spec->hopper ? "Hopper down" : "Fits *");
+    boot_sprintf(value, "%s%s", spec->tall ? "Too tall" : spec->hopper ? "Hopper down" : "Fits", spec->guesses & GUESS_TRENCH ? " *" : "");
+    stat_row(10, "Trench", value);
     draw_footer("Up/Down: Robot  Enter: Play     * = estimate");
 }
 

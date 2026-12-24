@@ -6,6 +6,8 @@
 
 /* The robots the player can choose. No calculator headers. */
 
+typedef enum { SHAPE_RECTANGLE, SHAPE_CHAMFERED, SHAPE_ROUND } robot_shape_t; /* the last two at the rear only */
+
 typedef struct {
     const char *team;
     const char *name;
@@ -22,12 +24,15 @@ typedef struct {
     bool turret;         /* otherwise the whole robot turns to aim */
     uint8_t length;      /* inches with bumpers, front to back */
     uint8_t width;       /* inches with bumpers */
+    uint8_t shape;       /* robot_shape_t, seen from above */
     bool tall;           /* too tall for the trench, which is 22.25 in high */
-    uint8_t guesses;     /* GUESS_ flags: which of the above are not from FRS. Size and trench never are */
+    uint8_t guesses;     /* GUESS_ flags: which of the above are not from FRS. see README.md for the sources */
 } robot_spec_t;
 
 #define GUESS_AIM  1
 #define GUESS_PASS 2
+#define GUESS_SIZE 4
+#define GUESS_TRENCH 8
 
 #define ROBOT_COUNT 23
 

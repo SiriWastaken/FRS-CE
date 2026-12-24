@@ -199,8 +199,8 @@ static void test_random_driving(void)
     static sim_t sim;
     robot_spec_t shape = tester;
     for (int kind = 0; kind < 4; kind++) {
-        shape.length = kind & 1 ? 39 : 30;
-        shape.width = kind & 1 ? 30 : 39;
+        shape.length = kind & 1 ? 40 : 30;
+        shape.width = kind & 1 ? 30 : 40;
         shape.tall = kind >= 2;
         begin(&sim, ALLIANCE_BLUE);
         sim_reset(&sim, ALLIANCE_BLUE, &shape);
