@@ -3,7 +3,7 @@
 #define render_field scratch_field
 #define render_field_begin scratch_begin
 #define render_field_reset scratch_reset
-#include "../src/render_field.c"
+#include "../src/draw/render_field.c"
 #undef render_field
 #undef render_field_begin
 #undef render_field_reset
