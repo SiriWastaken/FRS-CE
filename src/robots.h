@@ -6,7 +6,7 @@
 
 /* The robots the player can choose. No calculator headers. */
 
-typedef enum { SHAPE_RECTANGLE, SHAPE_CHAMFERED, SHAPE_ROUND } robot_shape_t; /* the last two at the rear only */
+typedef enum { SHAPE_RECTANGLE, SHAPE_CHAMFERED, SHAPE_ROUND, SHAPE_TRAPEZOID } robot_shape_t; /* narrower at the rear only */
 
 typedef struct {
     const char *team;
@@ -21,7 +21,9 @@ typedef struct {
     uint8_t hopper;      /* part of capacity that needs the hopper raised; 0 = no moving hopper */
     uint8_t moving_hits; /* percent of shots that go in while driving */
     uint8_t pass_range;  /* ft */
-    bool turret;         /* otherwise the whole robot turns to aim */
+    uint8_t turrets;     /* 0 = the whole robot turns to aim */
+    int8_t turret_x;     /* inches ahead of the centre. Drawing only */
+    int8_t turret_y;     /* inches left of the centre. A second turret mirrors it */
     uint8_t length;      /* inches with bumpers, front to back */
     uint8_t width;       /* inches with bumpers */
     uint8_t shape;       /* robot_shape_t, seen from above */

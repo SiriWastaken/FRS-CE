@@ -113,8 +113,12 @@ static void fill_body(const view_t *view, const box_t *pose, uint8_t color, uint
             { hx, -hy }, { hx, hy }, { cut - hx, hy }, { -hx, hy - cut }, { -hx, cut - hy }, { cut - hx, -hy },
         };
         fill_shape(view, pose, color, corners, 6);
+    } else if (shape == SHAPE_TRAPEZOID) {
+        const int rear = hy * 3 / 4;
+        const int corners[4][2] = { { hx, -hy }, { hx, hy }, { -hx, rear }, { -hx, -rear } };
+        fill_shape(view, pose, color, corners, 4);
     } else if (shape == SHAPE_ROUND) {
-        const int x = hy - hx, a = hy * 3 / 8, b = hy * 7 / 10, c = hy * 15 / 16, front = hy * 7 / 8;
+        const int x = hy - hx, a = hy * 3 / 8, b = hy * 7 / 10, c = hy * 15 / 16, front = hy * 17 / 20;
         const int corners[8][2] = {
             { hx, -front }, { hx, front }, { x, hy }, { x - b, b }, { x - c, a },
             { x - c, -a }, { x - b, -b }, { x, -hy },
@@ -162,12 +166,14 @@ static void draw_robot(const view_t *view, const robot_t *robot)
     fill_bar(view, &pose, C_LINE, hx, intake - FIELD_UNITS(3), in_y - FIELD_UNITS(2));
     fill_body(view, &pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, spec->shape, hx, hy);
     fill_body(view, &pose, robot->raised ? C_GOLD : C_GREEN, spec->shape, in_x, in_y);
-    if (spec->turret) {
-        const int centre[1][2] = { { FIELD_UNITS(6) - in_x, 0 } };
-        int p[1][2];
-        robot_points(view, &pose, centre, p, 1);
+    if (spec->turrets) {
+        const int x = spec->turret_x * FIELD_UNITS(1), y = spec->turret_y * FIELD_UNITS(1);
+        const int centres[2][2] = { { x, y }, { x, -y } };
+        int p[2][2];
+        robot_points(view, &pose, centres, p, spec->turrets);
         gfx_SetColor(C_DISC);
-        gfx_FillCircle(p[0][0], p[0][1], 3 << view->zoom);
+        for (uint8_t i = 0; i < spec->turrets; i++)
+            gfx_FillCircle(p[i][0], p[i][1], 3 << view->zoom);
     } else {
         fill_bar(view, &pose, C_DISC, FIELD_UNITS(1) - in_x, FIELD_UNITS(5) - in_x, in_y - FIELD_UNITS(2));
     }

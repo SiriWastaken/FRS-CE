@@ -184,7 +184,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     bool aimed = drive->shoot, at_hub = false;
     if (drive->shoot) {
         at_hub = find_target(robot, &dx, &dy);
-        if (!spec->turret) {
+        if (!spec->turrets) {
             int auto_spin = aim_spin(robot, dx, dy, &aimed);
             if (!drive->turn) /* the turn keys always win */
                 spin = auto_spin;

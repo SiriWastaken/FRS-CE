@@ -10,7 +10,7 @@ static const drive_t idle;
 /* A fixed robot, so that changing the real ones does not change what is tested. */
 static const robot_spec_t tester = {
     .team = "0", .speed = 141, .accel = 26, .fire_rate = 14, .intake_rate = 50, .capacity = 115,
-    .moving_hits = 90, .pass_range = 31, .turret = true, .length = 34, .width = 34,
+    .moving_hits = 90, .pass_range = 31, .turrets = 1, .length = 34, .width = 34,
 };
 
 /* An endless teleop period with no fuel, for testing the robot alone. */
@@ -341,7 +341,7 @@ static void test_chassis_aim(void)
 {
     static sim_t sim;
     robot_spec_t fixed = tester;
-    fixed.turret = false;
+    fixed.turrets = 0;
     for (int side = 0; side < 2; side++) {
         for (int degrees = 0; degrees < 360; degrees += 30) {
             begin(&sim, side);

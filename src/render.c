@@ -6,7 +6,7 @@
 #include "draw.h"
 #include "render_field.h"
 
-#define VERSION "v0.7"
+#define VERSION "v0.8"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
@@ -128,7 +128,7 @@ static void draw_robots(const app_t *app)
     stat_row(5, "Capacity", value);
     boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
     stat_row(6, "Shoot on move", value);
-    boot_sprintf(value, "%s%s", spec->turret ? "Turret" : "Chassis", spec->guesses & GUESS_AIM ? " *" : "");
+    boot_sprintf(value, "%s%s", spec->turrets ? "Turret" : "Chassis", spec->guesses & GUESS_AIM ? " *" : "");
     stat_row(7, "Aims with", value);
     boot_sprintf(value, "%u ft%s", (unsigned)spec->pass_range, spec->guesses & GUESS_PASS ? " *" : "");
     stat_row(8, "Pass range", value);
