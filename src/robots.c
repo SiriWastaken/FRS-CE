@@ -19,4 +19,7 @@ const robot_spec_t robots[ROBOT_COUNT] = {
     { "1114", "Simbotics", "Simbot Tim",
       .speed = 132, .accel = 26, .push = 142, .fire_rate = 20, .intake_rate = 40, .capacity = 90, .moving_hits = 32,
       .pass_range = 30, .turret = false, .length = 38, .width = 31, .tall = true, .guesses = GUESS_AIM | GUESS_PASS },
+    { "7769", "The CREW", "CHUNK",
+      .speed = 144, .accel = 29, .push = 130, .fire_rate = 16, .intake_rate = 40, .capacity = 75, .moving_hits = 20,
+      .pass_range = 30, .turret = false, .length = 32, .width = 37, .tall = false, .guesses = GUESS_AIM | GUESS_PASS },
 };
