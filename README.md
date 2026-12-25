@@ -129,7 +129,7 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - It does not power off when idle. Exit when you are done.
 - The alliance setting is kept in RAM, so a RAM reset clears it.
 - No climbing, penalties or ranking points.
-- The frame rate is shown at the bottom right, up to 16. It has not been recorded for this version.
+- The frame rate is shown at the bottom right, up to 16. v0.10 showed 16 at both 2x and 4x on a TI-84 Plus CE-T.
 - Single player, with no other robots.
 - Not reproduced: the 3D robot, the Mona Sans font, transparency, multiplayer, ranked, leaderboards, accounts, replays, the seasonal theme and sponsor branding.
 
