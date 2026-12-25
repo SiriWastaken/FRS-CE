@@ -26,6 +26,7 @@ The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own
 1. Check the OS version: `2nd`, `+`, `1`.
 2. In TI Connect CE, send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and `FRSCE.8xp`, from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) or built with `make NAME=FRSCE`.
    The program needs GRAPHX 14, KEYPADC 2 and FILEIOC 8 or newer.
+   It installs to the archive. Keep it there: launching copies it into RAM, so about 52 KB of RAM must be free. If Cesium flashes `RAM Free` and goes back to its list, there is not enough; archive or delete other programs.
    The default `FRS-CE.8xp` is the same program, but the hyphen may stop it launching anywhere except a shell.
 3. Launch it. FRS-CE opens on its home screen.
 

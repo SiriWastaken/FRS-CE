@@ -1,7 +1,7 @@
 NAME = FRS-CE
 DESCRIPTION = "FRS-CE REBUILT Simulator"
 COMPRESSED = NO
-ARCHIVED = NO
+ARCHIVED = YES
 
 FOLDERS = -Isrc/app -Isrc/draw -Isrc/engine -Isrc/rebuilt
 CFLAGS = -Wall -Wextra -O2 $(FOLDERS)
