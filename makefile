@@ -4,13 +4,10 @@ COMPRESSED = NO
 ARCHIVED = YES
 
 FOLDERS = -Isrc/app -Isrc/draw -Isrc/engine -Isrc/rebuilt
-CFLAGS = -Wall -Wextra -O2 $(FOLDERS)
+# Keep -Oz: at -O1 and -O2 this compiler loses the stack in render_field_begin and the program crashes as it opens.
+CFLAGS = -Wall -Wextra -Oz $(FOLDERS)
 
 include $(shell cedev-config --makefile)
-
-# Only what runs every frame is worth compiling for speed. The rest is compiled for size.
-SMALL = src/app/menu.c src/app/settings.c src/draw/render.c src/draw/render_bars.c src/rebuilt/robots.c src/rebuilt/field.c src/engine/timing.c
-$(SMALL:%=obj/%.bc): CFLAGS += -Oz
 
 # Runs the hardware-free modules on the host computer.
 HOST_CC = cc -std=c11 -Wall -Wextra -Werror $(FOLDERS)

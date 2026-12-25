@@ -26,7 +26,7 @@ The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own
 1. Check the OS version: `2nd`, `+`, `1`.
 2. In TI Connect CE, send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and `FRSCE.8xp`, from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) or built with `make NAME=FRSCE`.
    The program needs GRAPHX 14, KEYPADC 2 and FILEIOC 8 or newer.
-   It installs to the archive. Keep it there: launching copies it into RAM, so about 52 KB of RAM must be free. If Cesium flashes `RAM Free` and goes back to its list, there is not enough; archive or delete other programs.
+   It installs to the archive. Keep it there: launching copies it into RAM, so about 50 KB of RAM must be free (38 KB for the program, the rest for the C libraries). If Cesium flashes `RAM Free` and goes back to its list, there is not enough; archive or delete other programs.
    The default `FRS-CE.8xp` is the same program, but the hyphen may stop it launching anywhere except a shell.
 3. Launch it. FRS-CE opens on its home screen.
 
@@ -207,8 +207,8 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 
 | Item | Bytes | Source |
 |---|---|---|
-| `FRS-CE.8xp` | 51,492 | build output |
-| Code and constants | 51,415 | `z80-none-elf-size` |
+| `FRS-CE.8xp` | 37,566 | build output |
+| Code and constants | 37,490 | `z80-none-elf-size` |
 | Static variables | 31,870, of which 24,027 is the saved robot picture | `z80-none-elf-size` |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
@@ -216,9 +216,9 @@ The performance figures come from the robot pages on [FRS](https://frsim.com). S
 - The calculator has 256 KB of RAM, but a program does not get all of it. The 60,690-byte region is the budget for simulation state.
 - No dynamic allocation in this code.
 - The eZ80 has no floating-point unit, so the code uses integers only. The screen is redrawn only when something changes.
-- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. That is work, not speed: the effect on the calculator has not been measured.
+- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. An eZ80 interpreter running the real program and graphx puts driving at about 15 frames a second at every zoom, against 9, 7 and 6 for v0.7. The calculator itself has not been timed yet.
 - A picture of the robot is saved while it is not turning. For drawing, its direction is rounded to 1/128 of a turn.
-- Files that run every frame are compiled with `-O2`, the rest with `-Oz`. A program can be about 64 KB at most.
+- Everything is compiled with `-Oz`. At `-O1` and `-O2` this compiler loses the stack in `render_field_begin`, and the program crashes as it opens. A program can be about 64 KB at most.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
 
 ## Limitations
