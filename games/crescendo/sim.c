@@ -31,7 +31,7 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
         .alliance = alliance,
         .note = true,
     };
-    sim->source = SOURCE_NOTES;
+    sim->source = NOTES_SOURCE;
     sim->match = (match_t){ .phase = MATCH_READY };
     field_solids(sim->solids);
     notes_reset(&sim->notes);
@@ -161,7 +161,7 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     if (sim_waiting(sim))
         return false;
     const body_t old = robot->body;
-    const bool held = robot->note;
+    const bool held = robot->note, amplified = match->amplified;
     sim_skip(sim);
     const bool enabled = match_enabled(match);
     move_robot(sim, robot, enabled ? drive : &stop);
@@ -187,5 +187,6 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     const bool flying = notes_moving(&sim->notes);
     for (uint8_t scored = notes_step(&sim->notes, sim->solids); scored; scored--)
         match_add_speaker(match, robot->alliance);
-    return moved || flying || robot->note != held || match->steps_left % SIM_STEPS_PER_SECOND == 0 || sim_waiting(sim);
+    return moved || flying || robot->note != held || (match->amplified != 0) != amplified ||
+           match->steps_left % SIM_STEPS_PER_SECOND == 0 || sim_waiting(sim);
 }

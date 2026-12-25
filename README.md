@@ -85,7 +85,7 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 | Item | Bytes | Source |
 |---|---|---|
 | `FRSCEREBUILT.8xp` | 38,137, and 32,732 of static variables | build output, `z80-none-elf-size` |
-| `FRSCECRESCENDO.8xp` | 34,433, and 28,040 of static variables | the same |
+| `FRSCECRESCENDO.8xp` | 34,485, and 28,714 of static variables | the same |
 | Saved robot picture, in the static variables | 24,027 | the same |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
@@ -93,7 +93,7 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - The calculator has 256 KB of RAM, but a program does not get all of it. The 60,690-byte region is the budget for simulation state.
 - No dynamic allocation in this code.
 - The eZ80 has no floating-point unit, so the code uses integers only. The screen is redrawn only when something changes.
-- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer for REBUILT, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. An eZ80 interpreter running the real program and graphx puts REBUILT at about 15 frames a second while driving, at every zoom, against 9, 7 and 6 for v0.7. The limit is 16. CRESCENDO spends most of its time waiting for the next step too. The calculator itself has not been timed yet.
+- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer for REBUILT, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. An eZ80 interpreter running the real program and graphx puts REBUILT at about 15 frames a second while driving, at every zoom, against 9, 7 and 6 for v0.7. The limit is 16. CRESCENDO gets 14 to 16, the least with every note on the carpet at 4x. The calculator itself has not been timed yet.
 - A picture of the robot is saved while it is not turning. For drawing, its direction is rounded to 1/128 of a turn.
 - Everything is compiled with `-Oz`. At `-O1` and `-O2` this compiler loses the stack in `render_field_begin`, and the program crashes as it opens. A program can be about 64 KB at most.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.

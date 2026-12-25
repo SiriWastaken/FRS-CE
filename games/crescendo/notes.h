@@ -9,8 +9,9 @@
 /* All NOTES that are not inside a robot or a source. No calculator headers.
    ponytail: notes do not collide with each other, so they can overlap. */
 
-#define NOTES_MAX 32
 #define NOTES_STAGED 11
+#define NOTES_SOURCE 45 /* at each source */
+#define NOTES_MAX (NOTES_STAGED + 1 + NOTES_SOURCE) /* all of them, with the robot's first one, can lie on the field */
 #define NOTE_RADIUS FIELD_UNITS(7)
 
 typedef enum { NOTE_NONE, NOTE_RESTING, NOTE_ROLLING, NOTE_FLYING, NOTE_SCORING /* flying into the speaker */ } note_state_t;
@@ -32,7 +33,7 @@ void notes_reset(notes_t *notes);
 /* Pseudo-random number in [0, limit). */
 int notes_random(notes_t *notes, int limit);
 
-/* Launches a note that lands (dx, dy) field units away. Returns false if there are too many already. */
+/* Launches a note that lands (dx, dy) field units away. Returns false if there is no room for it. */
 bool notes_launch(notes_t *notes, int x, int y, int dx, int dy, int speed, bool scores);
 
 /* Notes on the carpet that touch the robot: one at the front goes in if there is room, the others are pushed away.

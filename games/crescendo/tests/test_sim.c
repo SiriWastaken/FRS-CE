@@ -152,12 +152,12 @@ static void test_playing(alliance_t a, const robot_spec_t *spec)
     /* The source hands out one note a second to an empty robot, until there are none. */
     put(560, 60, 0);
     run(&stop, 16);
-    assert(!sim.robot.note && sim.source == SOURCE_NOTES);
+    assert(!sim.robot.note && sim.source == NOTES_SOURCE);
     for (int i = 0; i < 40 && !sim.robot.note; i++)
         run(&(drive_t){ .x = out, .y = -1 }, 1);
-    assert(sim.robot.note && sim.source == SOURCE_NOTES - 1);
+    assert(sim.robot.note && sim.source == NOTES_SOURCE - 1);
     run(&stop, 32);
-    assert(sim.source == SOURCE_NOTES - 1);
+    assert(sim.source == NOTES_SOURCE - 1);
     sim.robot.note = false;
     sim.source = 0;
     run(&stop, 32);
@@ -184,6 +184,37 @@ static void test_playing(alliance_t a, const robot_spec_t *spec)
     begin(a, spec);
     until(MATCH_DONE);
     assert(sim.match.score[a] == 0);
+}
+
+/* Every note from the source can lie on the field, and the robot can still shoot. */
+static void test_full_field(alliance_t a)
+{
+    begin(a, &robots[0]);
+    until(MATCH_TELEOP);
+    put(560, 60, 0);
+    run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1 }, 16);
+    for (int step = 0; step < 120 * 16 && (sim.source || sim.robot.note); step++)
+        run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1, .shoot = true }, 1);
+    assert(!sim.source && !sim.robot.note && notes_on_field() == NOTES_MAX);
+    sim.notes.note[0].state = NOTE_NONE; /* the one that goes back into the robot */
+    sim.robot.note = true;
+    put(80, 218.42, 0);
+    const int score = sim.match.score[a];
+    run(&shoot, 40);
+    assert(sim.match.score[a] == score + 2);
+}
+
+/* The picture has to change when the amplification runs out, even if the robot stands still. */
+static void test_amplified_redraw(void)
+{
+    begin(ALLIANCE_BLUE, &robots[0]);
+    until(MATCH_TELEOP);
+    run(&stop, 40);
+    sim.match.banked = 2;
+    assert(sim_special(&sim));
+    while (sim.match.amplified > 1)
+        sim_step(&sim, &stop);
+    assert(sim_step(&sim, &stop) && !sim.match.amplified);
 }
 
 /* Random driving: nothing ends up inside a structure or outside the field, and no note is lost or made. */
@@ -220,7 +251,7 @@ static void test_random(void)
                 }
             }
         }
-        fed += SOURCE_NOTES - sim.source;
+        fed += NOTES_SOURCE - sim.source;
     }
     printf("  40 random matches: %d notes scored, %d from the source, deepest overlap %d/8 in\n", scored, fed, deepest);
     assert(scored > 20 && fed > 5 && deepest <= 32);
@@ -234,6 +265,9 @@ int main(void)
         for (int i = 0; i < ROBOT_COUNT; i++)
             test_playing(a, &robots[i]);
     }
+    test_full_field(ALLIANCE_BLUE);
+    test_full_field(ALLIANCE_RED);
+    test_amplified_redraw();
     test_random();
     puts("sim tests passed");
     return 0;

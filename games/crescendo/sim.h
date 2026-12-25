@@ -13,7 +13,6 @@
 /* The robot's abilities, and the rules that tie it to the notes and the match. No calculator headers and no drawing. */
 
 #define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
-#define SOURCE_NOTES 45
 
 typedef struct {
     const robot_spec_t *spec;
