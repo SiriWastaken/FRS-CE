@@ -74,6 +74,8 @@ static void fill_body(const pose_t *pose, uint8_t color, uint8_t shape, int hx, 
 /* Team number in 3x5 digits, small enough to fit on a robot even at 1x. */
 static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
 {
+    if (*team < '0' || *team > '9')
+        return; /* a name */
     static const uint16_t digits[10] = { /* rows from the top, 3 bits each */
         075557, 026227, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
     };
@@ -96,7 +98,7 @@ static void draw_team(const char *team, uint8_t zoom, int cx, int cy)
 #define INTAKE_REACH FIELD_UNITS(9) /* past the bumper. Teams that publish it reach 8 to 12 in */
 #define ARROW_REACH  FIELD_UNITS(15)
 
-/* Alliance-coloured bumpers, green inside (gold with the hopper up), the intake and an arrow at the front,
+/* Alliance-coloured bumpers, green or gold inside, the intake and an arrow at the front,
    the shooter at the rear (a disc for a turret, a bar for a fixed drum), and the team number. */
 static void draw_at(const view_t *view, const robot_t *robot, int x, int y)
 {
@@ -111,7 +113,7 @@ static void draw_at(const view_t *view, const robot_t *robot, int x, int y)
     fill_bar(&pose, C_METAL, hx, intake, in_y);
     fill_bar(&pose, C_LINE, hx, intake - FIELD_UNITS(3), in_y - FIELD_UNITS(2));
     fill_body(&pose, robot->alliance == ALLIANCE_RED ? C_RED : C_BLUE, spec->shape, hx, hy);
-    fill_body(&pose, robot->raised ? C_GOLD : C_GREEN, spec->shape, in_x, in_y);
+    fill_body(&pose, robot_gold(robot) ? C_GOLD : C_GREEN, spec->shape, in_x, in_y);
     if (spec->turrets) {
         const int ahead = spec->turret_x * FIELD_UNITS(1), aside = spec->turret_y * FIELD_UNITS(1);
         const int centres[2][2] = { { ahead, aside }, { ahead, -aside } };
@@ -155,7 +157,7 @@ typedef struct {
     const robot_spec_t *spec; /* NULL = nothing */
     angle_t angle;
     uint8_t zoom, alliance;
-    bool raised;
+    bool gold;
 } look_t;
 
 static uint8_t picture[2 + PICTURE_SIDE * PICTURE_SIDE];
@@ -163,12 +165,12 @@ static look_t pictured;
 
 static look_t look_of(const view_t *view, const robot_t *robot)
 {
-    return (look_t){ robot->spec, drawn_angle(robot), view->zoom, robot->alliance, robot->raised };
+    return (look_t){ robot->spec, drawn_angle(robot), view->zoom, robot->alliance, robot_gold(robot) };
 }
 
 static bool same_look(const look_t *a, const look_t *b)
 {
-    return a->spec == b->spec && a->angle == b->angle && a->zoom == b->zoom && a->alliance == b->alliance && a->raised == b->raised;
+    return a->spec == b->spec && a->angle == b->angle && a->zoom == b->zoom && a->alliance == b->alliance && a->gold == b->gold;
 }
 
 /* Keeps an area of `length` pixels between two limits. */

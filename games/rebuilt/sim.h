@@ -34,12 +34,6 @@ typedef struct {
     fuel_t fuel;
 } sim_t;
 
-/* Swerve command: x, y and turn are -1, 0 or 1. Field-relative; +turn is counter-clockwise. */
-typedef struct {
-    int x, y, turn;
-    bool shoot; /* aim and fire: at the hub from the alliance zone, a pass from anywhere else */
-} drive_t;
-
 /* Lays out the field and puts the robot at its start. */
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec);
 
@@ -59,6 +53,16 @@ hopper_t sim_hopper(const sim_t *sim);
 
 /* Raises or lowers the hopper. Returns true if it moved. */
 bool sim_toggle_hopper(sim_t *sim);
+
+/* The special key (X,T,0,n): the same. Every game has one of these. */
+#define sim_special sim_toggle_hopper
+
+/* True before the match starts and after it ends. */
+#define sim_waiting(sim) ((sim)->match.phase == MATCH_READY || (sim)->match.phase == MATCH_DONE)
+#define sim_finished(sim) ((sim)->match.phase == MATCH_DONE)
+
+/* True while the robot is drawn gold instead of green. */
+#define robot_gold(robot) ((robot)->raised)
 
 /* Runs only the match clock for one step, to keep real time when drawing is slow. */
 void sim_skip(sim_t *sim);

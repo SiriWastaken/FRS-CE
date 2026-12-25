@@ -82,7 +82,8 @@ void drive_collide(body_t *body, box_t *box, const box_t *solids, uint8_t count)
     for (uint8_t pass = 0; pass < 2 && hit; pass++) {
         hit = false;
         for (const box_t *solid = solids; solid < solids + count; solid++) {
-            if (abs(box->x - solid->x) >= reach + solid->hx || abs(box->y - solid->y) >= reach + solid->hy)
+            const int hx = solid->s ? box_reach(solid) : solid->hx, hy = solid->s ? hx : solid->hy; /* turned solids reach further */
+            if (abs(box->x - solid->x) >= reach + hx || abs(box->y - solid->y) >= reach + hy)
                 continue;
             if (collide_solid(body, box, solid)) {
                 hit = true;

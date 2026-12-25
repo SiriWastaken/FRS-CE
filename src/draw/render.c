@@ -7,7 +7,7 @@
 #include "render_field.h"
 #include "timing.h"
 
-#define VERSION "v0.9"
+#define VERSION "v0.10"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
@@ -39,7 +39,7 @@ static void draw_header(void)
 {
     gfx_FillScreen(C_BG);
     draw_logo(MARGIN, 10);
-    text(VERSION, 278, 15, C_MUTED, 1, 1);
+    text(VERSION, 272, 15, C_MUTED, 1, 1);
 }
 
 /* Top-down robot on the gold-ringed disc. */
@@ -63,8 +63,8 @@ static void draw_robot(int cx, int cy, alliance_t alliance)
 static void draw_home(const app_t *app)
 {
     draw_header();
-    text("2026 season", MARGIN, 40, C_METAL, 1, 1);
-    text("REBUILT", MARGIN, 52, C_INK, 4, 6);
+    text(game_info.season, MARGIN, 40, C_METAL, 1, 1);
+    text(game_info.title, MARGIN, 52, C_INK, 4, 6);
 
     for (uint8_t i = 0; i < HOME_ITEM_COUNT; i++) {
         int y = 110 + i * 27;
@@ -73,7 +73,7 @@ static void draw_home(const app_t *app)
             fill(C_SURFACE, MARGIN, y, 194, 26);
             fill(C_GREEN, MARGIN, y, 3, 26);
         }
-        text(home_items[i].label, MARGIN + 10, y + 3, selected ? C_INK : C_MUTED, 2, 3);
+        text(home_items[i].label ? home_items[i].label : game_info.play, MARGIN + 10, y + 3, selected ? C_INK : C_MUTED, 2, 3);
     }
     draw_robot(262, 164, app->alliance);
     draw_footer("Up/Down: Move   Enter: Select   Clear: Exit");
@@ -112,31 +112,9 @@ static void draw_robots(const app_t *app)
     text(spec->name, 94, 34, C_GOLD, 1, 1);
     text(spec->robot, 94, 46, C_METAL, 1, 1);
     panel(94, 58, 212, 152);
-    boot_sprintf(value, "%u.%u ft/s", spec->speed / 10u, spec->speed % 10u);
-    stat_row(0, "Speed", value);
-    boot_sprintf(value, "%u ft/s2", (unsigned)spec->accel);
-    stat_row(1, "Acceleration", value);
-    boot_sprintf(value, "%u lb", (unsigned)spec->push);
-    stat_row(2, "Push", value);
-    boot_sprintf(value, "%u /s", (unsigned)spec->fire_rate);
-    stat_row(3, "Fire rate", value);
-    boot_sprintf(value, "%u /s", (unsigned)spec->intake_rate);
-    stat_row(4, "Intake", value);
-    if (spec->hopper)
-        boot_sprintf(value, "%u-%u fuel", (unsigned)(spec->capacity - spec->hopper), (unsigned)spec->capacity);
-    else
-        boot_sprintf(value, "%u fuel", (unsigned)spec->capacity);
-    stat_row(5, "Capacity", value);
-    boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
-    stat_row(6, "Shoot on move", value);
-    boot_sprintf(value, "%s%s", spec->turrets ? "Turret" : "Chassis", spec->guesses & GUESS_AIM ? " *" : "");
-    stat_row(7, "Aims with", value);
-    boot_sprintf(value, "%u ft%s", (unsigned)spec->pass_range, spec->guesses & GUESS_PASS ? " *" : "");
-    stat_row(8, "Pass range", value);
-    boot_sprintf(value, "%u x %u in%s", (unsigned)spec->length, (unsigned)spec->width, spec->guesses & GUESS_SIZE ? " *" : "");
-    stat_row(9, "Size", value);
-    boot_sprintf(value, "%s%s", spec->tall ? "Too tall" : spec->hopper ? "Hopper down" : "Fits", spec->guesses & GUESS_TRENCH ? " *" : "");
-    stat_row(10, "Trench", value);
+    const char *label;
+    for (uint8_t row = 0; (label = game_stat(row, spec, value)); row++)
+        stat_row(row, label, value);
     draw_footer("Up/Down: Robot  Enter: Play     * = estimate");
 }
 
@@ -162,27 +140,18 @@ static void draw_settings(const app_t *app)
 
 static void draw_about(void)
 {
-    static const char *const lines[] = {
-        "FRS-CE " VERSION " for the TI-84 Plus CE",
-        "A native, offline take on the FRS",
-        "Simulator (frsim.com) for the 2026",
-        "FRC game, REBUILT.",
-        "Unofficial. Built with the CE C",
-        "toolchain.",
-    };
-
     draw_header();
     text_centered("ABOUT", GFX_LCD_WIDTH / 2, 44, C_INK, 3, 4);
     panel(MARGIN, 90, GFX_LCD_WIDTH - 2 * MARGIN, 116);
-    for (uint8_t i = 0; i < sizeof lines / sizeof *lines; i++)
-        text(lines[i], MARGIN + 10, 102 + i * 16, i ? C_METAL : C_INK, 1, 1);
+    for (uint8_t i = 0; i < GAME_ABOUT_LINES; i++)
+        text(game_info.about[i], MARGIN + 10, 102 + i * 16, i ? C_METAL : C_INK, 1, 1);
     draw_footer("Enter: Timings   Clear: Back");
 }
 
 /* Average milliseconds of each part of a frame since the program started, at each zoom. */
 static void draw_timing(void)
 {
-    static const char *const labels[TIME_PARTS] = { "Physics", "Screen wait", "Field", "Fuel", "Robot, overhead", "Bars" };
+    static const char *const labels[TIME_PARTS] = { "Physics", "Screen wait", "Field", "Pieces", "Robot, overhead", "Bars" };
     static const char *const zooms[] = { "1x", "2x", "4x" };
     char value[16];
 

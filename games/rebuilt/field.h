@@ -1,17 +1,12 @@
 #ifndef FIELD_H
 #define FIELD_H
 
-#include <stdint.h>
+#include "units.h"
 
-/* REBUILT field geometry, for drawing now and collisions later. No calculator headers.
-   Origin: blue alliance wall, scoring-table side. +x runs to the red wall, +y away from the table
-   (the WPILib frame). One unit is 1/8 inch, so the field fits the eZ80's 24-bit int with room to scale. */
+/* REBUILT field geometry. No calculator headers. */
 
-#define FIELD_UNITS(inches) ((int16_t)((inches) * 8 + ((inches) < 0 ? -0.5 : 0.5)))
 #define FIELD_LENGTH FIELD_UNITS(651.22)
 #define FIELD_WIDTH  FIELD_UNITS(317.69)
-
-typedef enum { ALLIANCE_BLUE, ALLIANCE_RED } alliance_t;
 
 typedef enum {
     FIELD_ZONE,        /* alliance zone floor */
@@ -27,10 +22,6 @@ typedef enum {
     FIELD_RUNG,        /* overhead */
     FIELD_TRENCH_ARM,  /* overhead: robots drive under it */
 } field_kind_t;
-
-typedef struct {
-    int16_t x0, y0, x1, y1;
-} field_rect_t;
 
 typedef struct {
     uint8_t kind; /* field_kind_t */

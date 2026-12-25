@@ -4,8 +4,9 @@
 #include <ti/sprintf.h>
 
 #include "draw.h"
+#include "game.h"
 
-/* Score on the alliance colour. The gold bar means the hub is active. */
+/* Score on the alliance colour. */
 static void draw_score(uint16_t score, bool lit, alliance_t alliance)
 {
     const int x = alliance == ALLIANCE_RED ? VIEW_WIDTH - 90 : 0;
@@ -26,13 +27,11 @@ static void status(const char *s, int x, int width, uint8_t color)
 
 void bars_draw(bars_t *shown, const view_t *view, const sim_t *sim, uint8_t fps)
 {
-    static const char *const phases[] = {
-        "Ready", "Auto", "Auto", "Transition", "Shift 1", "Shift 2", "Shift 3", "Shift 4", "End game", "Final", "Final",
-    };
     static const char *const zooms[] = { "1x", "2x", "4x" };
     const match_t *match = &sim->match;
     const robot_t *robot = &sim->robot;
-    const uint8_t seconds = match_seconds(match), capacity = sim_capacity(robot);
+    const uint8_t seconds = match_seconds(match);
+    const uint16_t held = game_held(sim);
     const bool all = !shown->drawn || shown->alliance != robot->alliance;
     char buffer[24];
 
@@ -42,7 +41,7 @@ void bars_draw(bars_t *shown, const view_t *view, const sim_t *sim, uint8_t fps)
         draw_footer(robot->alliance == ALLIANCE_RED ? "Red" : "Blue");
     }
     for (uint8_t a = ALLIANCE_BLUE; a <= ALLIANCE_RED; a++) {
-        const bool lit = match_hub_active(match, a);
+        const bool lit = game_score_lit(sim, a);
         const uint16_t score = match->score[a] | (lit ? 0x8000 : 0);
         if (all || shown->score[a] != score) {
             shown->score[a] = score;
@@ -54,12 +53,12 @@ void bars_draw(bars_t *shown, const view_t *view, const sim_t *sim, uint8_t fps)
         boot_sprintf(buffer, "%u:%u%u", seconds / 60u, seconds % 60u / 10u, seconds % 10u); /* no %02u in the OS version */
         text_centered(buffer, VIEW_WIDTH / 2, 3, C_INK, 2, 2);
     }
-    if (all || shown->fuel != robot->fuel || shown->capacity != capacity) {
-        boot_sprintf(buffer, "Fuel %u/%u", (unsigned)robot->fuel, (unsigned)capacity);
-        status(buffer, 60, 94, robot->fuel == capacity ? C_GOLD : C_INK);
+    if (all || shown->held != held) {
+        const bool gold = game_held_text(sim, buffer);
+        status(buffer, 60, 94, gold ? C_GOLD : C_INK);
     }
     if (all || shown->phase != match->phase)
-        status(phases[match->phase], 156, 80, C_INK);
+        status(game_phase_name(match->phase), 156, 80, C_INK);
     if (all || shown->fps != fps) {
         boot_sprintf(buffer, "%u fps", (unsigned)fps);
         status(buffer, 238, 56, C_MUTED);
@@ -73,41 +72,25 @@ void bars_draw(bars_t *shown, const view_t *view, const sim_t *sim, uint8_t fps)
     shown->phase = match->phase;
     shown->fps = fps;
     shown->zoom = view->zoom;
-    shown->fuel = robot->fuel;
-    shown->capacity = capacity;
+    shown->held = held;
 }
 
-/* With the reason when the key would do nothing. */
-void hopper_draw(const sim_t *sim, hopper_t state)
+void note_draw(const char *note, bool gold)
 {
-    const char *label = state == HOPPER_TOO_FULL ? "Hopper up: too full to lower"
-                      : state == HOPPER_UNDER_TRENCH ? "Hopper down: under trench"
-                      : sim->robot.raised ? "Hopper up" : "Hopper down";
-    if (state == HOPPER_NONE)
+    if (!note)
         return;
     gfx_SetTextScale(1, 1);
-    fill(C_SURFACE, 0, VIEW_BOTTOM - 13, gfx_GetStringWidth(label) + 20, 13);
-    text(label, 14, VIEW_BOTTOM - 10, sim->robot.raised ? C_GOLD : C_INK, 1, 1);
+    fill(C_SURFACE, 0, VIEW_BOTTOM - 13, gfx_GetStringWidth(note) + 20, 13);
+    text(note, 14, VIEW_BOTTOM - 10, gold ? C_GOLD : C_INK, 1, 1);
 }
 
 void panel_draw_start(const robot_spec_t *spec)
 {
-    static const char *const lines[][2] = {
-        { "Arrows", "Drive" },
-        { "2nd / Mode", "Turn left / right" },
-        { "Alpha (hold)", "Shoot, or pass" },
-        { "X,T,0,n", "Hopper up / down" },
-        { "Zoom", "Change the view" },
-        { "Clear", "Quit" },
-    };
+    const uint8_t count = game_help_count(spec);
     panel(30, 44, 260, 156);
-    int y = 58;
-    for (uint8_t i = 0; i < sizeof lines / sizeof *lines; i++) {
-        if (i == 3 && !spec->hopper)
-            continue;
-        text(lines[i][0], 44, y, C_GOLD, 1, 1);
-        text(lines[i][1], 150, y, C_INK, 1, 1);
-        y += 19;
+    for (uint8_t i = 0; i < count; i++) {
+        text(game_help[i].key, 44, 58 + i * 19, C_GOLD, 1, 1);
+        text(game_help[i].action, 150, 58 + i * 19, C_INK, 1, 1);
     }
     text_centered("Enter: Start the match", VIEW_WIDTH / 2, 178, C_GREEN, 1, 1);
 }

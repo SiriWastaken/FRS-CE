@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "sim.h"
+#include "game.h"
 #include "view.h"
 
 /* Screen flow and settings. No calculator headers here, so it also builds on a host computer. */
@@ -16,7 +16,7 @@ typedef enum { ACTION_NONE, ACTION_UP, ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT, A
 #define HOME_ITEM_COUNT 4
 
 typedef struct {
-    const char *label;
+    const char *label; /* NULL = the game's own */
     screen_t target;
 } menu_item_t;
 

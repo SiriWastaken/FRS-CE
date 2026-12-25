@@ -1,25 +1,46 @@
-NAME = FRS-CE
-DESCRIPTION = "FRS-CE REBUILT Simulator"
+# make                    builds every game into bin/
+# make GAME=crescendo     builds one
+# make check [GAME=...]   tests on the host computer, without a calculator
+GAMES = $(filter-out README.md,$(notdir $(wildcard games/*)))
+
+ifeq ($(GAME),)
+
+.PHONY: all check clean
+all:
+	@$(foreach g,$(GAMES),$(MAKE) --no-print-directory GAME=$(g) &&) true
+check:
+	@$(foreach g,$(GAMES),$(MAKE) --no-print-directory GAME=$(g) check &&) true
+clean:
+	rm -rf obj bin
+
+else
+
+# Sets NAME, the name on the calculator (at most 8 capital letters and digits), TARGET, the file name, and DESCRIPTION.
+include games/$(GAME)/game.mk
 COMPRESSED = NO
 ARCHIVED = YES
+OBJDIR = obj/$(GAME)
+GAME_SOURCES = $(wildcard games/$(GAME)/*.c)
+EXTRA_C_SOURCES = $(GAME_SOURCES)
 
-FOLDERS = -Isrc/app -Isrc/draw -Isrc/engine -Isrc/rebuilt
+FOLDERS = -Isrc/app -Isrc/draw -Isrc/engine -Igames/$(GAME)
 # Keep -Oz: at -O1 and -O2 this compiler loses the stack in render_field_begin and the program crashes as it opens.
 CFLAGS = -Wall -Wextra -Oz $(FOLDERS)
 
 include $(shell cedev-config --makefile)
 
-# Runs the hardware-free modules on the host computer.
-HOST_CC = cc -std=c11 -Wall -Wextra -Werror $(FOLDERS)
-SIM = $(wildcard src/engine/*.c src/rebuilt/*.c)
-FIELD_DRAWING = $(wildcard src/draw/render_*.c)
+HOST_CC = cc -std=c11 -Wall -Wextra -Werror -Itests/host $(FOLDERS)
+HOST = obj/$(GAME)/host
+DRAWING = $(wildcard src/draw/render_*.c games/$(GAME)/draw_*.c)
+MODULES = $(wildcard src/engine/*.c) src/app/menu.c $(filter-out games/$(GAME)/draw_%,$(GAME_SOURCES))
+# The shared tests run for every game, then the game's own.
+TESTS = tests/test_menu.c tests/test_view.c $(wildcard games/$(GAME)/tests/test_*.c)
 .PHONY: check
 check:
-	@mkdir -p obj
-	$(HOST_CC) tests/test_menu.c src/app/menu.c $(SIM) -o obj/test_menu && obj/test_menu
-	$(HOST_CC) tests/test_field.c $(SIM) -o obj/test_field && obj/test_field
-	$(HOST_CC) tests/test_sim.c $(SIM) -lm -o obj/test_sim && obj/test_sim
-	$(HOST_CC) tests/test_robots.c $(SIM) -o obj/test_robots && obj/test_robots
-	@mkdir -p obj/scratch
-	$(foreach f,$(FIELD_DRAWING),$(HOST_CC) -O2 -Itests/host -include tests/host/scratch.h -c $(f) -o obj/scratch/$(notdir $(f:.c=.o)) &&) true
-	$(HOST_CC) -O2 -Itests/host tests/test_render.c $(FIELD_DRAWING) $(patsubst %.c,obj/scratch/%.o,$(notdir $(FIELD_DRAWING))) src/draw/draw.c $(SIM) -o obj/test_render && obj/test_render
+	@echo "== $(GAME)"
+	@mkdir -p $(HOST)
+	@$(foreach t,$(TESTS),$(HOST_CC) $(t) $(MODULES) -lm -o $(HOST)/$(notdir $(t:.c=)) && $(HOST)/$(notdir $(t:.c=)) &&) true
+	@$(foreach f,$(DRAWING),$(HOST_CC) -O2 -include tests/host/scratch.h -c $(f) -o $(HOST)/$(notdir $(f:.c=.o)) &&) true
+	@$(HOST_CC) -O2 tests/test_render.c $(DRAWING) $(patsubst %.c,$(HOST)/%.o,$(notdir $(DRAWING))) src/draw/draw.c $(MODULES) -o $(HOST)/test_render && $(HOST)/test_render
+
+endif

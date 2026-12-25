@@ -3,13 +3,14 @@
    before every frame. */
 #include "render_field.h"
 
+#include <assert.h>
 #include <graphx.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "draw.h"
-#include <assert.h>
+#include "render_parts.h"
 
 void scratch_field(const view_t *view, const sim_t *sim, uint8_t fps);
 void scratch_field_begin(void);
@@ -19,6 +20,8 @@ typedef uint8_t buffer_t[GFX_LCD_HEIGHT][GFX_LCD_WIDTH];
 
 static uint8_t (*screen)[GFX_LCD_WIDTH];
 static uint8_t color, text_color, clear_color, text_w = 1, text_h = 1;
+static sim_t sim;
+static view_t view;
 static int clip[4] = { 0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT };
 
 static void dot(int x, int y, uint8_t c)
@@ -79,7 +82,7 @@ void gfx_FillTriangle(int ax, int ay, int bx, int by, int cx, int cy)
 
 void gfx_TransparentSprite(const gfx_sprite_t *sprite, int x, int y)
 {
-    if (sprite->width <= 11) /* fuel */
+    if (sprite->width == pieces_pixels(view.zoom)) /* the real one misdraws a sprite in a smaller clip region */
         assert(clip[2] - clip[0] >= sprite->width && clip[3] - clip[1] >= sprite->height);
     for (int i = 0; i < sprite->width * sprite->height; i++)
         if (sprite->data[i] != clear_color)
@@ -104,8 +107,6 @@ void gfx_PrintStringXY(const char *s, int x, int y)
                     dot(x + i % 5 * text_w + j % text_w, y + i / 5 * text_h + j / text_w, text_color);
 }
 
-static sim_t sim;
-static view_t view;
 static long frame_count;
 
 /* Draws one frame both ways. The calculator shows two buffers in turn, so each keeps the frame before last. */
@@ -148,13 +149,13 @@ int main(void)
         sim_reset(&sim, game / 2 & 1, &robots[game]);
         check_frame(fps);
         sim_start(&sim);
-        while (sim.match.phase != MATCH_DONE) {
+        while (!sim_finished(&sim)) {
             if (rand() % 25 == 0)
                 drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, rand() % 2 };
             for (int i = rand() % 4; i >= 0; i--)
                 sim_step(&sim, &drive);
             if (rand() % 40 == 0)
-                sim_toggle_hopper(&sim);
+                sim_special(&sim);
             if (rand() % (view.zoom ? 40 : 400) == 0)
                 view_zoom(&view);
             if (view.zoom == 0 && rand() % 200 == 0) { /* away and back in one frame: this buffer still matches, but the background list does not */

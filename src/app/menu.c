@@ -1,7 +1,9 @@
 #include "menu.h"
 
+#include <stddef.h>
+
 const menu_item_t home_items[HOME_ITEM_COUNT] = {
-    { "PLAY REBUILT", SCREEN_ROBOTS },
+    { NULL, SCREEN_ROBOTS },
     { "SETTINGS", SCREEN_SETTINGS },
     { "ABOUT", SCREEN_ABOUT },
     { "EXIT", SCREEN_QUIT },
@@ -69,14 +71,13 @@ bool menu_handle(app_t *app, action_t action)
         return handle_robots(app, action);
 
     if (app->screen == SCREEN_GAME) {
-        uint8_t phase = app->sim.match.phase;
         if (action == ACTION_ZOOM) {
             view_zoom(&app->view);
             return true;
         }
         if (action == ACTION_SPECIAL)
-            return sim_toggle_hopper(&app->sim);
-        if (action == ACTION_SELECT && (phase == MATCH_READY || phase == MATCH_DONE)) {
+            return sim_special(&app->sim);
+        if (action == ACTION_SELECT && sim_waiting(&app->sim)) {
             sim_reset(&app->sim, app->alliance, &robots[app->robot]);
             sim_start(&app->sim);
             return true;

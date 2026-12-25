@@ -2,6 +2,8 @@
 
 #include <stdlib.h>
 
+#include "aim.h"
+
 /* Inches per second to position units per step. */
 #define SPEED(ips)  ((int)((ips) * 8L * 256 / SIM_STEPS_PER_SECOND))
 
@@ -11,7 +13,6 @@
 
 #define MOVING_SPEED SPEED(12)
 #define MISS_OFFSET  FIELD_UNITS(36) /* lands beside the hub */
-#define AIMED        12              /* fires within about 3 degrees: the sine, times 256 */
 #define SHOT_SPEED   (300 * 8 / SIM_STEPS_PER_SECOND) /* field units per step: 300 in/s across the ground */
 #define PASS_X       FIELD_UNITS(80) /* passes land this far from the robot's own wall */
 #define PRELOAD      8
@@ -104,27 +105,6 @@ static bool find_target(const robot_t *robot, int *dx, int *dy)
     return at_hub;
 }
 
-static int distance_to(int dx, int dy)
-{
-    int ax = abs(dx), ay = abs(dy);
-    return ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8; /* within 7% */
-}
-
-/* Turn rate that brings the robot's front round to (dx, dy) without overshoot. *aimed is set once it is there. */
-static int aim_spin(const robot_t *robot, int dx, int dy, bool *aimed)
-{
-    int c = trig_cos(robot->body.heading), s = trig_sin(robot->body.heading);
-    int distance = distance_to(dx, dy);
-    int sine = distance ? (c * dy - s * dx) / distance : 0;
-
-    if (c * dx + s * dy < 0) { /* facing away */
-        *aimed = false;
-        return sine < 0 ? -MAX_SPIN : MAX_SPIN;
-    }
-    *aimed = abs(sine) <= AIMED;
-    return abs(sine) <= 1 ? 0 : sine * 10; /* one quarter of the error per step */
-}
-
 /* Fires one fuel at the target. Returns false if too many are already moving.
    ponytail: turrets turn instantly and shots are led perfectly, so only the spec's moving_hits costs accuracy. */
 static bool shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
@@ -165,7 +145,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     if (drive->shoot) {
         at_hub = find_target(robot, &dx, &dy);
         if (!spec->turrets) {
-            int auto_spin = aim_spin(robot, dx, dy, &aimed);
+            int auto_spin = aim_spin(robot->body.heading, dx, dy, MAX_SPIN, &aimed);
             if (!drive->turn) /* the turn keys always win */
                 spin = auto_spin;
         }

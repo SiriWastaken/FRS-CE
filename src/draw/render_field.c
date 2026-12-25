@@ -1,8 +1,9 @@
 #include "render_field.h"
 
 #include <graphx.h>
-#include <string.h>
+#include <stddef.h>
 
+#include "game.h"
 #include "render_parts.h"
 #include "timing.h"
 
@@ -10,12 +11,12 @@
 typedef struct {
     bool field; /* the field is in this buffer, as described below */
     int view_x, view_y;
-    uint8_t zoom, lights, label;
+    uint8_t zoom, lights;
+    const char *note;
     area_t robot;
-    uint16_t fuel_version;
-    uint8_t tiles[FUEL_ROWS][FUEL_COLUMNS];
+    pieces_shown_t pieces;
     uint8_t moving;
-    int16_t moved[FUEL_MAX_MOVING][2];
+    int16_t moved[PIECES_MAX_MOVING][2];
     bars_t bars;
 } frame_t;
 
@@ -31,12 +32,12 @@ void render_field_reset(void)
 void render_field_begin(void)
 {
     render_field_reset();
-    fuel_begin();
+    pieces_begin();
 }
 
-/* Paints the background and the resting fuel again in one area. Everything else is drawn on top afterwards.
+/* Paints the background and the resting pieces again in one area. Everything else is drawn on top afterwards.
    Nothing outside the area changes, so areas may overlap and come in any order. */
-static void repaint(const view_t *view, const fuel_t *fuel, area_t area)
+static void repaint(const view_t *view, const sim_t *sim, area_t area)
 {
     if (area.x0 < 0)
         area.x0 = 0;
@@ -50,7 +51,7 @@ static void repaint(const view_t *view, const fuel_t *fuel, area_t area)
         return;
     /* graphx cannot be relied on to cut both sides off a sprite, so no area is smaller than one. Only slivers at the
        edge of the view are. */
-    const uint8_t size = fuel_pixels(view->zoom);
+    const uint8_t size = pieces_pixels(view->zoom);
     if (area.x1 - area.x0 < size) {
         if (area.x0 == 0)
             area.x1 = size;
@@ -65,39 +66,16 @@ static void repaint(const view_t *view, const fuel_t *fuel, area_t area)
     }
     gfx_SetClipRegion(area.x0, area.y0, area.x1, area.y1);
     background_restore(&area);
-    fuel_draw_resting(view, fuel, &area);
-}
-
-/* Repaints the tiles that hold a different amount than when this buffer was drawn. */
-static void repaint_tiles(const view_t *view, const fuel_t *fuel, const frame_t *frame)
-{
-    if (frame->fuel_version == fuel->version)
-        return;
-    for (uint8_t row = 0; row < FUEL_ROWS; row++) {
-        const uint8_t *now = fuel->tiles[row], *old = frame->tiles[row];
-        if (!memcmp(now, old, FUEL_COLUMNS))
-            continue;
-        for (uint8_t column = 0; column < FUEL_COLUMNS; column++) {
-            uint8_t run = 0;
-            while (column + run < FUEL_COLUMNS && now[column + run] != old[column + run])
-                run++;
-            if (run) {
-                repaint(view, fuel, fuel_tiles_area(view, row, column, run));
-                column += run; /* the one after the run has not changed */
-            }
-        }
-    }
+    pieces_draw_resting(view, sim, &area);
 }
 
 void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
 {
-    static const area_t whole = { 0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM }, hopper_area = HOPPER_AREA;
-    const match_t *match = &sim->match;
-    const fuel_t *fuel = &sim->fuel;
-    const hopper_t hopper = sim_hopper(sim);
-    const uint8_t label = hopper | sim->robot.raised << 2;
-    const uint8_t lights = hub_lights(match);
-    const bool panel = match->phase == MATCH_READY || match->phase == MATCH_DONE;
+    static const area_t whole = { 0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM }, note_area = NOTE_AREA;
+    bool gold = false;
+    const char *note = game_note(sim, &gold);
+    const uint8_t lights = field_lights(sim);
+    const bool panel = sim_waiting(sim);
     frame_t *frame = &frames[back];
     const bool changes_only = !panel && frame->field && frame->lights == lights && frame->zoom == view->zoom &&
                               frame->view_x == view->x && frame->view_y == view->y && background_is(view, lights);
@@ -106,51 +84,49 @@ void render_field(const view_t *view, const sim_t *sim, uint8_t fps)
     timing_mark(TIME_WAIT);
     gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
     if (changes_only) {
-        const uint8_t size = fuel_pixels(view->zoom);
+        const uint8_t size = pieces_pixels(view->zoom);
         area_t used;
         if (robot_prepare(view, &sim->robot, &used))
-            repaint(view, fuel, used);
-        repaint(view, fuel, frame->robot);
+            repaint(view, sim, used);
+        repaint(view, sim, frame->robot);
         for (uint8_t i = 0; i < frame->moving; i++) {
             const int16_t x = frame->moved[i][0], y = frame->moved[i][1];
-            repaint(view, fuel, (area_t){ x, y, x + size, y + size });
+            repaint(view, sim, (area_t){ x, y, x + size, y + size });
         }
-        if (frame->label != label)
-            repaint(view, fuel, hopper_area);
+        if (frame->note != note)
+            repaint(view, sim, note_area);
         timing_mark(TIME_FIELD);
-        repaint_tiles(view, fuel, frame);
+        pieces_changes(&frame->pieces, view, sim, repaint);
         gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
     } else {
         background_draw(view, lights);
         timing_mark(TIME_FIELD);
-        fuel_draw_resting(view, fuel, &whole);
+        pieces_draw_resting(view, sim, &whole);
     }
-    if (!changes_only || frame->fuel_version != fuel->version)
-        memcpy(frame->tiles, fuel->tiles, sizeof frame->tiles);
+    pieces_remember(&frame->pieces, sim);
     frame->field = !panel;
     frame->view_x = view->x;
     frame->view_y = view->y;
     frame->zoom = view->zoom;
     frame->lights = lights;
-    frame->label = label;
-    frame->fuel_version = fuel->version;
+    frame->note = note;
     frame->robot = robot_area(view, &sim->robot);
 
-    frame->moving = fuel_draw_moving(view, fuel, false, frame->moved);
-    timing_mark(TIME_FUEL);
+    frame->moving = pieces_draw_moving(view, sim, false, frame->moved);
+    timing_mark(TIME_PIECES);
     robot_draw(view, &sim->robot);
     background_draw_overhead();
     timing_mark(TIME_ROBOT);
-    frame->moving += fuel_draw_moving(view, fuel, true, frame->moved + frame->moving);
-    timing_mark(TIME_FUEL);
+    frame->moving += pieces_draw_moving(view, sim, true, frame->moved + frame->moving);
+    timing_mark(TIME_PIECES);
     gfx_SetClipRegion(0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT);
 
-    hopper_draw(sim, hopper);
+    note_draw(note, gold);
     bars_draw(&frame->bars, view, sim, fps);
-    if (match->phase == MATCH_READY)
-        panel_draw_start(sim->robot.spec);
-    else if (match->phase == MATCH_DONE)
+    if (sim_finished(sim))
         panel_draw_result(sim);
+    else if (panel)
+        panel_draw_start(sim->robot.spec);
     timing_mark(TIME_BARS);
     back ^= 1;
 }

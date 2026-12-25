@@ -4,9 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The robots the player can choose. No calculator headers. */
+#include "units.h"
 
-typedef enum { SHAPE_RECTANGLE, SHAPE_CHAMFERED, SHAPE_ROUND, SHAPE_TRAPEZOID } robot_shape_t; /* narrower at the rear only */
+/* The robots the player can choose. No calculator headers. */
 
 typedef struct {
     const char *team;

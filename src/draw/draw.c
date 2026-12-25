@@ -25,6 +25,7 @@ static const uint16_t palette[C_COUNT] = {
     [C_BUMP_BLUE] = gfx_RGBTo1555(0x18, 0x40, 0x98),
     [C_BUMP_RED]  = gfx_RGBTo1555(0x98, 0x28, 0x30),
     [C_FUEL]      = gfx_RGBTo1555(0xF8, 0xD8, 0x20),
+    [C_NOTE]      = gfx_RGBTo1555(0xF8, 0x80, 0x10),
 };
 
 void draw_set_palette(void)

@@ -7,7 +7,7 @@
 
 enum {
     C_BG, C_SURFACE, C_LINE, C_INK, C_MUTED, C_GREEN, C_GOLD, C_RED, C_BLUE, C_DISC, C_METAL,
-    C_CARPET, C_ZONE_BLUE, C_ZONE_RED, C_BUMP_BLUE, C_BUMP_RED, C_FUEL, C_COUNT,
+    C_CARPET, C_ZONE_BLUE, C_ZONE_RED, C_BUMP_BLUE, C_BUMP_RED, C_FUEL, C_NOTE, C_COUNT,
     C_CLEAR = 0xFF /* see-through in sprites. Never on the screen */
 };
 

@@ -53,20 +53,13 @@ int main(void)
     assert(menu_handle(&app, ACTION_ZOOM) && app.view.zoom == 1);
 
     /* Enter starts the match, does nothing during it, and starts a new one at the end. */
-    assert(app.sim.match.phase == MATCH_READY);
-    assert(menu_handle(&app, ACTION_SELECT) && app.sim.match.phase == MATCH_AUTO);
+    assert(sim_waiting(&app.sim) && !sim_finished(&app.sim));
+    assert(menu_handle(&app, ACTION_SELECT) && !sim_waiting(&app.sim));
     assert(!menu_handle(&app, ACTION_SELECT));
-    app.sim.match.phase = MATCH_DONE;
+    while (!sim_finished(&app.sim))
+        sim_skip(&app.sim);
     app.sim.match.score[0] = 5;
-    assert(menu_handle(&app, ACTION_SELECT) && app.sim.match.phase == MATCH_AUTO && app.sim.match.score[0] == 0);
-
-    /* The special key moves the hopper, on robots that have one. */
-    assert(!menu_handle(&app, ACTION_SPECIAL));
-    for (uint8_t i = 0; i < ROBOT_COUNT; i++) {
-        app.sim.robot.spec = &robots[i];
-        assert(menu_handle(&app, ACTION_SPECIAL) == (robots[i].hopper != 0));
-        app.sim.robot.raised = false;
-    }
+    assert(menu_handle(&app, ACTION_SELECT) && !sim_waiting(&app.sim) && app.sim.match.score[0] == 0);
 
     /* Enter (which can be a ghost press) and 2nd (turn) do nothing during a match. */
     assert(!menu_handle(&app, ACTION_SELECT) && !menu_handle(&app, ACTION_SECOND));

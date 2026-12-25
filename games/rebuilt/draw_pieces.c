@@ -1,6 +1,7 @@
 #include "render_parts.h"
 
 #include <graphx.h>
+#include <string.h>
 
 #include "draw.h"
 
@@ -12,7 +13,7 @@ static uint8_t fuel_sprites[3][2 + 11 * 11];
 static int16_t column_edge[FUEL_COLUMNS + 1], row_edge[FUEL_ROWS + 1];
 static uint8_t edge_zoom = 0xFF;
 
-void fuel_begin(void)
+void pieces_begin(void)
 {
     gfx_SetTransparentColor(C_CLEAR);
     for (uint8_t i = 0; i < 3; i++) {
@@ -25,7 +26,7 @@ void fuel_begin(void)
     }
 }
 
-uint8_t fuel_pixels(uint8_t zoom)
+uint8_t pieces_pixels(uint8_t zoom)
 {
     return fuel_size[zoom];
 }
@@ -55,7 +56,7 @@ static uint8_t tile_at(const int16_t *edge, uint8_t count, int pixel)
     return guess;
 }
 
-area_t fuel_tiles_area(const view_t *view, uint8_t row, uint8_t column, uint8_t count)
+static area_t tiles_area(const view_t *view, uint8_t row, uint8_t column, uint8_t count)
 {
     find_edges(view);
     return (area_t){ column_edge[column] - view->left, view->top - row_edge[row + 1],
@@ -63,8 +64,9 @@ area_t fuel_tiles_area(const view_t *view, uint8_t row, uint8_t column, uint8_t 
 }
 
 /* One or two fuel in a tile are drawn as they are. More fill it, and full tiles side by side are one rectangle. */
-void fuel_draw_resting(const view_t *view, const fuel_t *fuel, const area_t *area)
+void pieces_draw_resting(const view_t *view, const sim_t *sim, const area_t *area)
 {
+    const fuel_t *fuel = &sim->fuel;
     const uint8_t size = fuel_size[view->zoom];
     const gfx_sprite_t *sprite = (const gfx_sprite_t *)fuel_sprites[view->zoom];
 
@@ -83,7 +85,7 @@ void fuel_draw_resting(const view_t *view, const fuel_t *fuel, const area_t *are
             if (count >= 3)
                 while (column + run <= column1 && tiles[column + run] >= 3 && tiles[column + run] != FUEL_BLOCKED)
                     run++;
-            const area_t at = fuel_tiles_area(view, row, column, run);
+            const area_t at = tiles_area(view, row, column, run);
             if (count >= 3) {
                 gfx_FillRectangle(at.x0, at.y0, at.x1 - at.x0, at.y1 - at.y0);
                 column += run - 1;
@@ -97,8 +99,9 @@ void fuel_draw_resting(const view_t *view, const fuel_t *fuel, const area_t *are
     }
 }
 
-uint8_t fuel_draw_moving(const view_t *view, const fuel_t *fuel, bool flying, int16_t (*spots)[2])
+uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, int16_t (*spots)[2])
 {
+    const fuel_t *fuel = &sim->fuel;
     const uint8_t size = fuel_size[view->zoom];
     const gfx_sprite_t *sprite = (const gfx_sprite_t *)fuel_sprites[view->zoom];
     uint8_t count = 0;
@@ -118,4 +121,32 @@ uint8_t fuel_draw_moving(const view_t *view, const fuel_t *fuel, bool flying, in
         spots[count++][1] = y;
     }
     return count;
+}
+
+void pieces_remember(pieces_shown_t *shown, const sim_t *sim)
+{
+    shown->version = sim->fuel.version;
+    memcpy(shown->tiles, sim->fuel.tiles, sizeof shown->tiles);
+}
+
+/* Tiles that changed side by side are one area. */
+void pieces_changes(const pieces_shown_t *shown, const view_t *view, const sim_t *sim,
+                    void (*changed)(const view_t *view, const sim_t *sim, area_t area))
+{
+    if (shown->version == sim->fuel.version)
+        return;
+    for (uint8_t row = 0; row < FUEL_ROWS; row++) {
+        const uint8_t *now = sim->fuel.tiles[row], *old = shown->tiles[row];
+        if (!memcmp(now, old, FUEL_COLUMNS))
+            continue;
+        for (uint8_t column = 0; column < FUEL_COLUMNS; column++) {
+            uint8_t run = 0;
+            while (column + run < FUEL_COLUMNS && now[column + run] != old[column + run])
+                run++;
+            if (run) {
+                changed(view, sim, tiles_area(view, row, column, run));
+                column += run; /* the one after the run has not changed */
+            }
+        }
+    }
 }
