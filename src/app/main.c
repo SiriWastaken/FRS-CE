@@ -6,7 +6,6 @@
 #include "render.h"
 #include "settings.h"
 #include "timing.h"
-
 #define STEP_TICKS (CLOCKS_PER_SEC / SIM_STEPS_PER_SECOND)
 #define MAX_STEPS 4 /* physics steps per frame. Past this the robot slows down, but the match clock keeps real time */
 
@@ -34,6 +33,7 @@ int main(void)
     clock_t last = clock();
 
     settings_load(&app);
+    scores_load(app.scores, ROBOT_COUNT);
     alliance_t saved = app.alliance;
     clock_t busy = 0;
     uint8_t frames = 0;
@@ -71,4 +71,6 @@ int main(void)
     if (app.alliance != saved)
         settings_save(&app);
     return 0;
+
 }
+
