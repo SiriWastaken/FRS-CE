@@ -1,5 +1,6 @@
 {
     "files.associations": {
-        "Graphics.C": "cpp"
+        "Graphics.C": "cpp",
+        "settings.h": "c"
     }
 }
