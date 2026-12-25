@@ -11,10 +11,11 @@ Each game is one program, and they can be installed together. They are built for
 
 **Status: v0.10.** Single player: pick a robot and drive it through a full match. There is no climbing and there are no penalties. v0.9 (REBUILT only) was confirmed to open on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1. v0.10, with CRESCENDO, passes its tests on a computer and has **not yet been run on the calculator**.
 
-![REBUILT](docs/preview.png)
-![CRESCENDO](docs/crescendo.png)
+| REBUILT | CRESCENDO |
+|---|---|
+| ![4414 collects fuel and scores it in REBUILT](docs/rebuilt.gif) | ![254 collects and shoots notes in CRESCENDO](docs/crescendo.gif) |
 
-The pictures are computer-side previews: the real drawing code run through a stand-in for graphx. They are not calculator screenshots. The fps figures in them are placeholders.
+These were recorded from the real programs running in a simulated calculator on a computer, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
 
 ## Build
 
