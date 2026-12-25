@@ -15,7 +15,6 @@ static uint8_t edge_zoom = 0xFF;
 
 void pieces_begin(void)
 {
-    gfx_SetTransparentColor(C_CLEAR);
     for (uint8_t i = 0; i < 3; i++) {
         uint8_t size = fuel_size[i], *pixel = fuel_sprites[i];
         *pixel++ = size;

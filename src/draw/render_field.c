@@ -3,6 +3,7 @@
 #include <graphx.h>
 #include <stddef.h>
 
+#include "draw.h"
 #include "game.h"
 #include "render_parts.h"
 #include "timing.h"
@@ -32,6 +33,7 @@ void render_field_reset(void)
 void render_field_begin(void)
 {
     render_field_reset();
+    gfx_SetTransparentColor(C_CLEAR);
     pieces_begin();
 }
 

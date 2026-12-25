@@ -12,6 +12,10 @@
 #include "draw.h"
 #include "render_parts.h"
 
+#ifndef TEST_RARE /* a game's tests/render.h can define this to bring about what random driving seldom does */
+#define TEST_RARE(sim)
+#endif
+
 void scratch_field(const view_t *view, const sim_t *sim, uint8_t fps);
 void scratch_field_begin(void);
 void scratch_field_reset(void);
@@ -142,11 +146,11 @@ int main(void)
     srand(1);
     render_field_begin();
     scratch_field_begin();
-    for (int game = 0; game < ROBOT_COUNT; game += 2) {
+    for (int game = 0; game < ROBOT_COUNT * (ROBOT_COUNT < 8 ? 2 : 1); game += ROBOT_COUNT < 8 ? 1 : 2) { /* few robots: each on both sides */
         drive_t drive = { 0 };
         uint8_t fps = 0;
         view_reset(&view);
-        sim_reset(&sim, game / 2 & 1, &robots[game]);
+        sim_reset(&sim, ROBOT_COUNT < 8 ? game / ROBOT_COUNT : game / 2 & 1, &robots[game % ROBOT_COUNT]);
         check_frame(fps);
         sim_start(&sim);
         while (!sim_finished(&sim)) {
@@ -154,8 +158,10 @@ int main(void)
                 drive = (drive_t){ rand() % 3 - 1, rand() % 3 - 1, rand() % 3 - 1, rand() % 2 };
             for (int i = rand() % 4; i >= 0; i--)
                 sim_step(&sim, &drive);
-            if (rand() % 40 == 0)
+            if (rand() % 40 == 0) {
+                TEST_RARE(&sim);
                 sim_special(&sim);
+            }
             if (rand() % (view.zoom ? 40 : 400) == 0)
                 view_zoom(&view);
             if (view.zoom == 0 && rand() % 200 == 0) { /* away and back in one frame: this buffer still matches, but the background list does not */

@@ -1,14 +1,16 @@
 #include "render_parts.h"
 
+#include <assert.h>
 #include <graphx.h>
 
 #include "draw.h"
 #include "field.h"
 
 /* The background is remembered as a list of rectangles, back to front, and painted again wherever something
-   was drawn on top of it. Triangles lie on top of all rectangles. */
-#define MAX_RECTANGLES 48 /* 40 used by REBUILT */
-#define MAX_TRIANGLES 40 /* 32 used by CRESCENDO */
+   was drawn on top of it. Triangles lie on top of all rectangles. What does not fit in these lists is not drawn;
+   `make check` stops if a game needs more. */
+#define MAX_RECTANGLES 48
+#define MAX_TRIANGLES 32
 #define MAX_OVERHEAD 6
 
 typedef struct { area_t at; uint8_t color; } part_t;
@@ -38,6 +40,7 @@ static bool in_view(const area_t *area)
 
 static void remember(area_t area, uint8_t color)
 {
+    assert(scene_count < MAX_RECTANGLES);
     if (scene_count < MAX_RECTANGLES)
         scene[scene_count++] = (part_t){ area, color };
 }
@@ -54,6 +57,7 @@ void background_add(const view_t *view, uint8_t color, field_rect_t r)
 void background_add_overhead(const view_t *view, uint8_t color, field_rect_t r)
 {
     const area_t area = to_pixels(view, r);
+    assert(overhead_count < MAX_OVERHEAD || !in_view(&area));
     if (in_view(&area) && overhead_count < MAX_OVERHEAD)
         overhead[overhead_count++] = (part_t){ area, color };
 }
@@ -70,6 +74,7 @@ void background_add_triangle(const view_t *view, uint8_t color, int points[3][2]
         if (x >= t.at.x1) t.at.x1 = x + 1;
         if (y >= t.at.y1) t.at.y1 = y + 1;
     }
+    assert(triangle_count < MAX_TRIANGLES || !in_view(&t.at));
     if (in_view(&t.at) && triangle_count < MAX_TRIANGLES)
         triangles[triangle_count++] = t;
 }

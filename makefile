@@ -1,15 +1,18 @@
 # make                    builds every game into bin/
 # make GAME=crescendo     builds one
 # make check [GAME=...]   tests on the host computer, without a calculator
+# Add -j to do all games at once.
 GAMES = $(filter-out README.md,$(notdir $(wildcard games/*)))
 
 ifeq ($(GAME),)
 
-.PHONY: all check clean
-all:
-	@$(foreach g,$(GAMES),$(MAKE) --no-print-directory GAME=$(g) &&) true
-check:
-	@$(foreach g,$(GAMES),$(MAKE) --no-print-directory GAME=$(g) check &&) true
+.PHONY: all check clean $(GAMES) $(GAMES:%=check-%)
+all: $(GAMES)
+$(GAMES):
+	@$(MAKE) --no-print-directory GAME=$@
+check: $(GAMES:%=check-%)
+$(GAMES:%=check-%):
+	@$(MAKE) --no-print-directory GAME=$(@:check-%=%) check
 clean:
 	rm -rf obj bin
 
@@ -41,6 +44,6 @@ check:
 	@mkdir -p $(HOST)
 	@$(foreach t,$(TESTS),$(HOST_CC) $(t) $(MODULES) -lm -o $(HOST)/$(notdir $(t:.c=)) && $(HOST)/$(notdir $(t:.c=)) &&) true
 	@$(foreach f,$(DRAWING),$(HOST_CC) -O2 -include tests/host/scratch.h -c $(f) -o $(HOST)/$(notdir $(f:.c=.o)) &&) true
-	@$(HOST_CC) -O2 tests/test_render.c $(DRAWING) $(patsubst %.c,$(HOST)/%.o,$(notdir $(DRAWING))) src/draw/draw.c $(MODULES) -o $(HOST)/test_render && $(HOST)/test_render
+	@$(HOST_CC) -O2 $(addprefix -include ,$(wildcard games/$(GAME)/tests/render.h)) tests/test_render.c $(DRAWING) $(patsubst %.c,$(HOST)/%.o,$(notdir $(DRAWING))) src/draw/draw.c $(MODULES) -o $(HOST)/test_render && $(HOST)/test_render
 
 endif
