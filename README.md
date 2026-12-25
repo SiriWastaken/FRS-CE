@@ -1,4 +1,4 @@
-# FRS-CE
+# ![FRS-CE: FRC robot games for the TI-84 Plus CE family](docs/text/title.png)
 
 FRC robot games for the TI-84 Plus CE family, in C: a simplified, offline take on the [FRS Simulator](https://frsim.com). Unofficial.
 
@@ -11,13 +11,23 @@ Each game is one program, and they can be installed together. They are built for
 
 **Status: v0.10.** Single player: pick a robot and drive it through a full match. There is no climbing and there are no penalties. v0.9 (REBUILT only) was confirmed to open on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1. v0.10, with CRESCENDO, passes its tests on a computer and has **not yet been run on the calculator**.
 
-| REBUILT | CRESCENDO |
+| ![REBUILT](docs/text/rebuilt.png) | ![CRESCENDO](docs/text/crescendo.png) |
 |---|---|
 | ![4414 collects fuel and scores it in REBUILT](docs/rebuilt.gif) | ![254 collects and shoots notes in CRESCENDO](docs/crescendo.gif) |
 
-These were recorded from the real programs running in a simulated calculator on a computer, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
+## ![Robots](docs/text/robots.png)
 
-## Build
+Six of REBUILT's 23 robots drive the same route through AUTO: 2910, 1690 and 1678 on top, 254, 118 and 2481 below. 1678 turns gold when it raises its hopper to hold more.
+
+![Six robots playing AUTO in REBUILT side by side](docs/robots-rebuilt.gif)
+
+CRESCENDO's four real robots: 254 and 1678 on top, 7558 and 5940 below.
+
+![Four robots playing AUTO in CRESCENDO side by side](docs/robots-crescendo.gif)
+
+These GIFs were recorded from the real programs running in a simulated calculator on a computer, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
+
+## ![Build](docs/text/build.png)
 
 Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/releases) v15.0, installed here at `~/CEdev`.
 
@@ -30,7 +40,7 @@ make -j check             # all tests, run on the computer
 
 The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
 
-## Put it on the calculator
+## ![Put it on the calculator](docs/text/install.png)
 
 1. Check the OS version: `2nd`, `+`, `1`.
 2. In TI Connect CE, send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and the games you want, from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) or from `bin/`. Up to v0.9 there was one program, `FRSCE`; it is the same game as `REBUILT`, so delete it.
@@ -46,7 +56,7 @@ The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own
 
 Back up anything important in RAM first. A crash in any native program can clear RAM.
 
-## Keys
+## ![Keys](docs/text/keys.png)
 
 | Key | In menus | On the field |
 |---|---|---|
@@ -62,7 +72,7 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 
 2nd, Mode, Alpha and X,T,θ,n sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
 
-## Structure
+## ![Structure](docs/text/structure.png)
 
 | Folder | File | Job |
 |---|---|---|
@@ -81,7 +91,7 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 
 Rules and physics use no calculator headers, so they are tested on a computer.
 
-## Memory and hardware
+## ![Memory and hardware](docs/text/memory.png)
 
 | Item | Bytes | Source |
 |---|---|---|
@@ -99,7 +109,7 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - Everything is compiled with `-Oz`. At `-O1` and `-O2` this compiler loses the stack in `render_field_begin`, and the program crashes as it opens. A program can be about 64 KB at most.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
 
-## Limitations
+## ![Limitations](docs/text/limitations.png)
 
 - It is a program (`.8xp`), not a TI Flash App, so it needs a launcher on newer OS versions.
 - It does not power off when idle. Exit when you are done.
@@ -109,6 +119,6 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - Single player, with no other robots.
 - Not reproduced: the 3D robot, the Mona Sans font, transparency, multiplayer, ranked, leaderboards, accounts, replays, the seasonal theme and sponsor branding.
 
-## License
+## ![License](docs/text/license.png)
 
 [MIT](LICENSE). FIRST, FRC, REBUILT and CRESCENDO are trademarks of FIRST, which has no part in this project.
