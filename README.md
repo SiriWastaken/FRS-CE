@@ -9,11 +9,13 @@ FRC robot games for the TI-84 Plus CE family, in C: a simplified, offline take o
 
 Each game is one program, and they can be installed together. They are built for the whole family: TI-84 Plus CE, CE-T and Python editions, and TI-83 Premium CE. Only the CE-T has been tried. To make another game, start from the [template](games/template/README.md).
 
-**Status: v0.10.** Single player: pick a robot and drive it through a full match. There is no climbing and there are no penalties. v0.9 (REBUILT only) was confirmed to open on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1. v0.10, with CRESCENDO, passes its tests on a computer and has **not yet been run on the calculator**.
+**Status: v0.10.** Single player: pick a robot and drive it through a full match. There is no climbing and there are no penalties. Both games are confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
 
 | ![REBUILT](docs/text/rebuilt.png) | ![CRESCENDO](docs/text/crescendo.png) |
 |---|---|
 | ![4414 collects fuel and scores it in REBUILT](docs/rebuilt.gif) | ![254 collects and shoots notes in CRESCENDO](docs/crescendo.gif) |
+
+<a name="robots"></a>
 
 ## ![Robots](docs/text/robots.png)
 
@@ -27,6 +29,8 @@ CRESCENDO's four real robots: 254 and 1678 on top, 7558 and 5940 below.
 
 These GIFs were recorded from the real programs running in a simulated calculator on a computer, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
 
+<a name="build"></a>
+
 ## ![Build](docs/text/build.png)
 
 Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/releases) v15.0, installed here at `~/CEdev`.
@@ -39,6 +43,8 @@ make -j check             # all tests, run on the computer
 ```
 
 The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
+
+<a name="put-it-on-the-calculator"></a>
 
 ## ![Put it on the calculator](docs/text/install.png)
 
@@ -56,6 +62,8 @@ The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own
 
 Back up anything important in RAM first. A crash in any native program can clear RAM.
 
+<a name="keys"></a>
+
 ## ![Keys](docs/text/keys.png)
 
 | Key | In menus | On the field |
@@ -71,6 +79,8 @@ Back up anything important in RAM first. A crash in any native program can clear
 Robots with a turret aim whichever way they face. The others turn themselves while Alpha is held, unless you are turning with 2nd or Mode. There is no intake key: robots always take pieces in at the front, where the white arrow is.
 
 2nd, Mode, Alpha and X,T,θ,n sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
+
+<a name="structure"></a>
 
 ## ![Structure](docs/text/structure.png)
 
@@ -91,6 +101,8 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 
 Rules and physics use no calculator headers, so they are tested on a computer.
 
+<a name="memory-and-hardware"></a>
+
 ## ![Memory and hardware](docs/text/memory.png)
 
 | Item | Bytes | Source |
@@ -109,6 +121,8 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - Everything is compiled with `-Oz`. At `-O1` and `-O2` this compiler loses the stack in `render_field_begin`, and the program crashes as it opens. A program can be about 64 KB at most.
 - 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
 
+<a name="limitations"></a>
+
 ## ![Limitations](docs/text/limitations.png)
 
 - It is a program (`.8xp`), not a TI Flash App, so it needs a launcher on newer OS versions.
@@ -118,6 +132,8 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 - The frame rate is shown at the bottom right, up to 16. It has not been recorded for this version.
 - Single player, with no other robots.
 - Not reproduced: the 3D robot, the Mona Sans font, transparency, multiplayer, ranked, leaderboards, accounts, replays, the seasonal theme and sponsor branding.
+
+<a name="license"></a>
 
 ## ![License](docs/text/license.png)
 
