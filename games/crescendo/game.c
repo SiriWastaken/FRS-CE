@@ -11,7 +11,7 @@ const game_info_t game_info = {
         "FRS-CE for the TI-84 Plus CE",
         "A native, offline robot simulator",
         "for the 2024 FRC game, CRESCENDO.",
-        "Its robots are made-up examples.",
+        "EVEN, FAST, LONG, TURN: made up.",
         "Unofficial. Built with the CE C",
         "toolchain.",
     },
@@ -39,22 +39,28 @@ const char *game_stat(uint8_t row, const robot_spec_t *spec, char *value)
         boot_sprintf(value, "%u.%u ft/s", spec->speed / 10u, spec->speed % 10u);
         return "Speed";
     case 1:
-        boot_sprintf(value, "%u ft/s2", (unsigned)spec->accel);
+        boot_sprintf(value, "%u ft/s2%s", (unsigned)spec->accel, spec->guesses & GUESS_ACCEL ? " *" : "");
         return "Acceleration";
     case 2:
-        boot_sprintf(value, "%u ft", (unsigned)spec->range);
+        boot_sprintf(value, "%u.%u ft", spec->range / 10u, spec->range % 10u);
         return "Range";
     case 3:
-        boot_sprintf(value, "%u.%u s", spec->ready / 10u, spec->ready % 10u);
-        return "Ready to fire";
+        boot_sprintf(value, "%u%%", (unsigned)spec->accuracy);
+        return "Accuracy";
     case 4:
-        boot_sprintf(value, "%u%%", (unsigned)spec->moving_hits);
+        boot_sprintf(value, "%u%%%s", (unsigned)spec->moving_hits, spec->guesses & GUESS_MOVING ? " *" : "");
         return "Shoot on move";
     case 5:
-        boot_sprintf(value, "%s", spec->turrets ? "Turret" : "Chassis");
-        return "Aims with";
+        boot_sprintf(value, "0.%02u s", (unsigned)spec->delay);
+        return "Shot delay";
     case 6:
-        boot_sprintf(value, "%u x %u in", (unsigned)spec->length, (unsigned)spec->width);
+        boot_sprintf(value, "0.%02u s", (unsigned)spec->amp);
+        return "Amp";
+    case 7:
+        boot_sprintf(value, "%s%s", spec->turrets ? "Turret" : "Chassis", spec->guesses & GUESS_AIM ? " *" : "");
+        return "Aims with";
+    case 8:
+        boot_sprintf(value, "%u x %u in%s", (unsigned)spec->length, (unsigned)spec->width, spec->guesses & GUESS_SIZE ? " *" : "");
         return "Size";
     default:
         return NULL;

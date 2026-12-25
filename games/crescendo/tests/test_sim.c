@@ -112,8 +112,11 @@ static int notes_on_field(void)
     return count;
 }
 
-static void test_playing(alliance_t a, const robot_spec_t *spec)
+static void test_playing(alliance_t a, const robot_spec_t *real)
 {
+    robot_spec_t sure = *real; /* chance is tested in test_accuracy */
+    const robot_spec_t *spec = &sure;
+    sure.accuracy = 100;
     /* It starts clear of everything, and its preload scores 5 in AUTO without driving. */
     begin(a, spec);
     const int x = sim.robot.body.x, y = sim.robot.body.y;
@@ -138,10 +141,14 @@ static void test_playing(alliance_t a, const robot_spec_t *spec)
     put(72.5, 323.28 - spec->length / 2.0, 0x4000);
     sim.match.score[a] = 0;
     assert(sim_shot(&sim) == SHOT_AMP && !sim_special(&sim));
+    const int amp_steps = (spec->amp * 16 + 99) / 100; /* not a step sooner */
+    run(&shoot, amp_steps - 1);
+    assert(sim.match.score[a] == 0 && sim.robot.note);
     run(&shoot, 1);
     assert(sim.match.score[a] == 1 && !sim.robot.note);
+    run(&stop, 1);
     sim.robot.note = true;
-    run(&shoot, 1);
+    run(&shoot, amp_steps);
     assert(sim.match.score[a] == 2 && sim_special(&sim) && !sim_special(&sim));
     put(80, 218.42, 0);
     sim.robot.note = true;
@@ -186,10 +193,38 @@ static void test_playing(alliance_t a, const robot_spec_t *spec)
     assert(sim.match.score[a] == 0);
 }
 
+static void test_accuracy(void)
+{
+    for (int i = 0; i < ROBOT_COUNT; i++) {
+        const robot_spec_t *spec = &robots[i];
+        assert(spec->speed && spec->accel && spec->range && spec->amp < 100 && spec->delay < 100);
+        assert(spec->accuracy <= 100 && spec->moving_hits <= 100 && spec->length <= 40 && spec->width <= 40);
+        begin(ALLIANCE_BLUE, spec);
+        int scored = 0;
+        for (int shot = 0; shot < 2000; shot++) {
+            begin(ALLIANCE_BLUE, spec);
+            const int steps = (spec->delay * 16 + 99) / 100;
+            run(&shoot, steps - 1);
+            assert(sim.robot.note);
+            run(&shoot, 1);
+            assert(!sim.robot.note);
+            run(&stop, 20);
+            scored += sim.match.score[0] == 5;
+        }
+        assert(abs(scored - spec->accuracy * 20) <= 60 && (spec->accuracy < 100 || scored == 2000));
+    }
+    /* The range is a real distance to within 7%, as distance_to is. */
+    begin(ALLIANCE_BLUE, &robots[1]);
+    put(9 / 8.0 + 19 * 12, 218.42, 0);
+    assert(sim_shot(&sim) == SHOT_SPEAKER);
+    put(9 / 8.0 + 22 * 12, 218.42, 0);
+    assert(sim_shot(&sim) == SHOT_PASS);
+}
+
 /* Every note from the source can lie on the field, and the robot can still shoot. */
 static void test_full_field(alliance_t a)
 {
-    begin(a, &robots[0]);
+    begin(a, &robots[1]); /* never misses */
     until(MATCH_TELEOP);
     put(560, 60, 0);
     run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1 }, 16);
@@ -268,6 +303,7 @@ int main(void)
     test_full_field(ALLIANCE_BLUE);
     test_full_field(ALLIANCE_RED);
     test_amplified_redraw();
+    test_accuracy();
     test_random();
     puts("sim tests passed");
     return 0;

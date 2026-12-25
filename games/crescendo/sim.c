@@ -75,7 +75,7 @@ shot_t sim_shot(const sim_t *sim)
     if (box.y + box_extent_y(&box) >= FIELD_WIDTH - NEAR && abs(field_x(box.x, robot->alliance) - AMP_X) <= AMP_HALF)
         return SHOT_AMP;
     to_speaker(robot, &dx, &dy);
-    return distance_to(dx, dy) <= robot->spec->range * FIELD_UNITS(12) ? SHOT_SPEAKER : SHOT_PASS;
+    return distance_to(dx, dy) <= robot->spec->range * 48 / 5 /* tenths of a foot to field units */ ? SHOT_SPEAKER : SHOT_PASS;
 }
 
 /* Passes land in the robot's own wing. From the opponent's wing that is not allowed (G414), so they stop short of it. */
@@ -91,14 +91,20 @@ static void shoot(sim_t *sim, robot_t *robot, shot_t shot, int dx, int dy)
 {
     bool scores = shot == SHOT_SPEAKER;
 
-    /* ponytail: a robot that stands still never misses, and turrets turn instantly. */
-    if (scores && abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED &&
-        notes_random(&sim->notes, 100) >= robot->spec->moving_hits) {
+    /* ponytail: turrets turn instantly. */
+    const bool moving = abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED;
+    if (scores && notes_random(&sim->notes, 100) >= (moving ? robot->spec->moving_hits : robot->spec->accuracy)) {
         scores = false;
         dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* on the robot's side */
     }
     if (notes_launch(&sim->notes, robot->body.x, robot->body.y, dx, dy, SHOT_SPEED, scores))
         robot->note = false;
+}
+
+/* True once Alpha has been held for this kind of shot for so many hundredths of a second. */
+static bool held_for(const robot_t *robot, uint8_t hundredths)
+{
+    return robot->held * 100 >= hundredths * SIM_STEPS_PER_SECOND;
 }
 
 static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
@@ -112,8 +118,13 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     int spin = drive->turn * MAX_SPIN;
     if (drive->shoot && robot->note) {
         const shot_t shot = sim_shot(sim);
+        if (shot != robot->aiming)
+            robot->held = 0;
+        robot->aiming = shot;
+        if (robot->held < 255)
+            robot->held++;
         if (shot == SHOT_AMP) {
-            if (!robot->wait) {
+            if (held_for(robot, spec->amp)) {
                 match_add_amp(&sim->match, robot->alliance);
                 robot->note = false;
             }
@@ -129,9 +140,11 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
                 if (!drive->turn) /* the turn keys always win */
                     spin = auto_spin;
             }
-            if (aimed && !robot->wait)
+            if (aimed && held_for(robot, spec->delay))
                 shoot(sim, robot, shot, dx, dy);
         }
+    } else {
+        robot->held = 0;
     }
     if (robot->wait)
         robot->wait--;
@@ -174,14 +187,12 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     if (enabled && field_x(box.x, robot->alliance) - box_extent_x(&box) > START_X)
         match_leave(match, robot->alliance);
 
-    const uint8_t ready = (robot->spec->ready * SIM_STEPS_PER_SECOND + 9) / 10;
     if (notes_touch(&sim->notes, &box, enabled && !robot->note)) {
         robot->note = true;
-        robot->wait = ready;
     } else if (enabled && !robot->note && !robot->wait && sim->source && at_source(sim, &box)) {
         sim->source--;
         robot->note = true;
-        robot->wait = SIM_STEPS_PER_SECOND > ready ? SIM_STEPS_PER_SECOND : ready;
+        robot->wait = SIM_STEPS_PER_SECOND;
     }
 
     const bool flying = notes_moving(&sim->notes);

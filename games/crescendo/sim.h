@@ -19,7 +19,9 @@ typedef struct {
     body_t body;
     alliance_t alliance;
     bool note;    /* holds one. The rules allow no more */
-    uint8_t wait; /* steps until it can shoot, or take the next note from the source */
+    uint8_t wait;   /* steps until it can take the next note from the source */
+    uint8_t aiming; /* shot_t that Alpha is held for */
+    uint8_t held;   /* steps since then, up to 255 */
 } robot_t;
 
 typedef struct {

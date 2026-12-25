@@ -146,11 +146,11 @@ int main(void)
     srand(1);
     render_field_begin();
     scratch_field_begin();
-    for (int game = 0; game < ROBOT_COUNT * (ROBOT_COUNT < 8 ? 2 : 1); game += ROBOT_COUNT < 8 ? 1 : 2) { /* few robots: each on both sides */
+    for (int game = 0; game < ROBOT_COUNT * (ROBOT_COUNT <= 8 ? 2 : 1); game += ROBOT_COUNT <= 8 ? 1 : 2) { /* few robots: each on both sides */
         drive_t drive = { 0 };
         uint8_t fps = 0;
         view_reset(&view);
-        sim_reset(&sim, ROBOT_COUNT < 8 ? game / ROBOT_COUNT : game / 2 & 1, &robots[game % ROBOT_COUNT]);
+        sim_reset(&sim, ROBOT_COUNT <= 8 ? game / ROBOT_COUNT : game / 2 & 1, &robots[game % ROBOT_COUNT]);
         check_frame(fps);
         sim_start(&sim);
         while (!sim_finished(&sim)) {

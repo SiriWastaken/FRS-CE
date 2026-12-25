@@ -5,7 +5,7 @@ FRC robot games for the TI-84 Plus CE family, in C: a simplified, offline take o
 | Game | File | Name on the calculator | Robots |
 |---|---|---|---|
 | [REBUILT](games/rebuilt/README.md) (2026) | `FRSCEREBUILT.8xp` | `REBUILT` | 23 real ones |
-| [CRESCENDO](games/crescendo/README.md) (2024) | `FRSCECRESCENDO.8xp` | `CRESCEND` | 4 made-up examples |
+| [CRESCENDO](games/crescendo/README.md) (2024) | `FRSCECRESCENDO.8xp` | `CRESCEND` | 4 real ones and 4 made-up examples |
 
 Each game is one program, and they can be installed together. They are built for the whole family: TI-84 Plus CE, CE-T and Python editions, and TI-83 Premium CE. Only the CE-T has been tried. To make another game, start from the [template](games/template/README.md).
 
@@ -85,7 +85,7 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 | Item | Bytes | Source |
 |---|---|---|
 | `FRSCEREBUILT.8xp` | 38,137, and 32,732 of static variables | build output, `z80-none-elf-size` |
-| `FRSCECRESCENDO.8xp` | 34,485, and 28,714 of static variables | the same |
+| `FRSCECRESCENDO.8xp` | 34,991, and 28,716 of static variables | the same |
 | Saved robot picture, in the static variables | 24,027 | the same |
 | Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
 | Two 320x240 8-bit buffers | 153,600 | all of video memory |
