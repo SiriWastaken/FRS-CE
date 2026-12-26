@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "game.h"
+#include "scores.h"
 #include "view.h"
 
 /* Screen flow and settings. No calculator headers here, so it also builds on a host computer. */
@@ -25,6 +26,7 @@ typedef struct {
     uint8_t selected; /* index into home_items */
     alliance_t alliance;
     uint8_t robot; /* index into robots */
+    score_entry_t scores[ROBOT_COUNT]; /* in the order of robots */
     /* SCREEN_GAME */
     view_t view;
     sim_t sim;

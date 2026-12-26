@@ -4,6 +4,8 @@
 
 #include "sim.h"
 
+#define T(sixteenths) (((sixteenths) * SIM_STEPS_PER_SECOND + 15) / 16) /* of a second, in steps */
+
 static sim_t sim;
 static const drive_t stop, shoot = { .shoot = true };
 
@@ -16,7 +18,7 @@ static void run(const drive_t *drive, int steps)
 static void put(double x, double y, unsigned heading)
 {
     const alliance_t a = sim.robot.alliance;
-    sim.robot.body = (body_t){ .x = field_x(x * 8, a) << 8, .y = (int)(y * 8) << 8,
+    sim.robot.body = (body_t){ .x = field_x((int)(x * 8), a) << 8, .y = (int)(y * 8) << 8,
                                .heading = a == ALLIANCE_RED ? 0x8000 - heading : heading };
 }
 
@@ -45,8 +47,8 @@ static void test_clock(void)
         if (match.phase == MATCH_TELEOP && steps[MATCH_TELEOP] == 0)
             assert(match_seconds(&match) == 135);
     }
-    assert(steps[MATCH_AUTO] == 15 * 16 && steps[MATCH_PAUSE] == 3 * 16);
-    assert(steps[MATCH_TELEOP] == 135 * 16 && steps[MATCH_SETTLE] == 5 * 16);
+    assert(steps[MATCH_AUTO] == 15 * SIM_STEPS_PER_SECOND && steps[MATCH_PAUSE] == 3 * SIM_STEPS_PER_SECOND);
+    assert(steps[MATCH_TELEOP] == 135 * SIM_STEPS_PER_SECOND && steps[MATCH_SETTLE] == 5 * SIM_STEPS_PER_SECOND);
 }
 
 /* Table 6-2 and section 6.5.3. */
@@ -90,7 +92,7 @@ static void test_points(alliance_t a)
     assert(!match_amplify(&match));
     match_add_amp(&match, a);
     assert(match_amplify(&match));
-    for (int i = 0; i < 10 * MATCH_STEPS_PER_SECOND; i++) {
+    for (int i = 0; i < 10 * SIM_STEPS_PER_SECOND; i++) {
         assert(match.amplified);
         match_step(&match);
     }
@@ -108,7 +110,7 @@ static int notes_on_field(void)
 {
     int count = 0;
     for (int i = 0; i < NOTES_MAX; i++)
-        count += sim.notes.note[i].state != NOTE_NONE;
+        count += sim.notes.note[i].state != PIECE_NONE;
     return count;
 }
 
@@ -122,26 +124,26 @@ static void test_playing(alliance_t a, const robot_spec_t *real)
     const int x = sim.robot.body.x, y = sim.robot.body.y;
     run(&stop, 1);
     assert(sim.robot.body.x == x && sim.robot.body.y == y && sim.robot.note && notes_on_field() == NOTES_STAGED);
-    run(&shoot, 3 * 16);
+    run(&shoot, 3 * SIM_STEPS_PER_SECOND);
     assert(!sim.robot.note && sim.match.score[a] == 5 && sim.match.score[!a] == 0 && notes_on_field() == NOTES_STAGED);
 
     /* Driving at the middle wing note takes it, and leaves the starting zone. */
     const int out = a == ALLIANCE_RED ? -1 : 1;
-    run(&(drive_t){ .x = out }, 20);
+    run(&(drive_t){ .x = out }, T(20));
     assert(sim.robot.note && notes_on_field() == NOTES_STAGED - 1 && sim.match.score[a] == 7);
 
     /* With one on board the next is pushed, not taken. */
     put(114 - spec->length / 2.0 - 12, 161.64, 0);
-    run(&(drive_t){ .x = out }, 12);
+    run(&(drive_t){ .x = out }, T(12));
     assert(notes_on_field() == NOTES_STAGED - 1);
 
     /* The amp: 1 point in teleop. Then amplify, and a speaker note is worth 5. */
     until(MATCH_TELEOP);
-    run(&stop, 16);
+    run(&stop, SIM_STEPS_PER_SECOND);
     put(72.5, 323.28 - spec->length / 2.0, 0x4000);
     sim.match.score[a] = 0;
     assert(sim_shot(&sim) == SHOT_AMP && !sim_special(&sim));
-    const int amp_steps = (spec->amp * 16 + 99) / 100; /* not a step sooner */
+    const int amp_steps = (spec->amp * SIM_STEPS_PER_SECOND + 99) / 100; /* not a step sooner */
     run(&shoot, amp_steps - 1);
     assert(sim.match.score[a] == 0 && sim.robot.note);
     run(&shoot, 1);
@@ -153,32 +155,32 @@ static void test_playing(alliance_t a, const robot_spec_t *real)
     put(80, 218.42, 0);
     sim.robot.note = true;
     assert(sim_shot(&sim) == SHOT_SPEAKER);
-    run(&shoot, 40);
+    run(&shoot, T(40));
     assert(sim.match.score[a] == 7);
 
     /* The source hands out one note a second to an empty robot, until there are none. */
     put(560, 60, 0);
-    run(&stop, 16);
+    run(&stop, SIM_STEPS_PER_SECOND);
     assert(!sim.robot.note && sim.source == NOTES_SOURCE);
-    for (int i = 0; i < 40 && !sim.robot.note; i++)
+    for (int i = 0; i < T(40) && !sim.robot.note; i++)
         run(&(drive_t){ .x = out, .y = -1 }, 1);
     assert(sim.robot.note && sim.source == NOTES_SOURCE - 1);
-    run(&stop, 32);
+    run(&stop, T(32));
     assert(sim.source == NOTES_SOURCE - 1);
     sim.robot.note = false;
     sim.source = 0;
-    run(&stop, 32);
+    run(&stop, T(32));
     assert(!sim.robot.note);
 
     /* From there Alpha passes. Nothing is scored, and the note does not reach the wing (G414). */
     sim.robot.note = true;
     const int score = sim.match.score[a], before = notes_on_field();
     assert(sim_shot(&sim) == SHOT_PASS);
-    run(&shoot, 60);
+    run(&shoot, T(60));
     assert(sim.match.score[a] == score && notes_on_field() == before + 1);
     int passed = 0;
     for (int i = 0; i < NOTES_MAX; i++)
-        passed += sim.notes.note[i].state == NOTE_RESTING && sim.notes.note[i].y > 260 * 8 << 8 &&
+        passed += sim.notes.note[i].state == PIECE_RESTING && sim.notes.note[i].y > 260 * 8 << 8 &&
                   field_x(sim.notes.note[i].x >> 8, a) > WING_X && field_x(sim.notes.note[i].x >> 8, a) < FIELD_LENGTH / 2 - 100;
     assert(passed >= 1);
 
@@ -203,12 +205,12 @@ static void test_accuracy(void)
         int scored = 0;
         for (int shot = 0; shot < 2000; shot++) {
             begin(ALLIANCE_BLUE, spec);
-            const int steps = (spec->delay * 16 + 99) / 100;
+            const int steps = (spec->delay * SIM_STEPS_PER_SECOND + 99) / 100;
             run(&shoot, steps - 1);
             assert(sim.robot.note);
             run(&shoot, 1);
             assert(!sim.robot.note);
-            run(&stop, 20);
+            run(&stop, T(20));
             scored += sim.match.score[0] == 5;
         }
         assert(abs(scored - spec->accuracy * 20) <= 60 && (spec->accuracy < 100 || scored == 2000));
@@ -227,15 +229,15 @@ static void test_full_field(alliance_t a)
     begin(a, &robots[1]); /* never misses */
     until(MATCH_TELEOP);
     put(560, 60, 0);
-    run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1 }, 16);
-    for (int step = 0; step < 120 * 16 && (sim.source || sim.robot.note); step++)
+    run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1 }, SIM_STEPS_PER_SECOND);
+    for (int step = 0; step < 120 * SIM_STEPS_PER_SECOND && (sim.source || sim.robot.note); step++)
         run(&(drive_t){ .x = a == ALLIANCE_RED ? -1 : 1, .y = -1, .shoot = true }, 1);
     assert(!sim.source && !sim.robot.note && notes_on_field() == NOTES_MAX);
-    sim.notes.note[0].state = NOTE_NONE; /* the one that goes back into the robot */
+    sim.notes.note[0].state = PIECE_NONE; /* the one that goes back into the robot */
     sim.robot.note = true;
     put(80, 218.42, 0);
     const int score = sim.match.score[a];
-    run(&shoot, 40);
+    run(&shoot, T(40));
     assert(sim.match.score[a] == score + 2);
 }
 
@@ -244,7 +246,7 @@ static void test_amplified_redraw(void)
 {
     begin(ALLIANCE_BLUE, &robots[0]);
     until(MATCH_TELEOP);
-    run(&stop, 40);
+    run(&stop, T(40));
     sim.match.banked = 2;
     assert(sim_special(&sim));
     while (sim.match.amplified > 1)
@@ -279,9 +281,9 @@ static void test_random(void)
                 if (boxes_collide(&box, &sim.solids[i], &hit) && hit.depth > deepest)
                     deepest = hit.depth;
                 for (int n = 0; n < NOTES_MAX; n++) {
-                    const note_t *note = &sim.notes.note[n];
+                    const piece_t *note = &sim.notes.note[n];
                     const box_t middle = { note->x >> 8, note->y >> 8, 1, 1, 256, 0 };
-                    if (note->state == NOTE_RESTING)
+                    if (note->state == PIECE_RESTING)
                         assert(!boxes_collide(&middle, &sim.solids[i], &hit));
                 }
             }

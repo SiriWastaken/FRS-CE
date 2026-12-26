@@ -6,6 +6,7 @@
 const game_info_t game_info = {
     .title = "REBUILT",
     .season = "2026 season",
+    .save = "FRSHIREB",
     .play = "PLAY REBUILT",
     .about = {
         "FRS-CE for the TI-84 Plus CE",

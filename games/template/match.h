@@ -6,8 +6,6 @@
 
 /* Match clock and score. No calculator headers. */
 
-#define MATCH_STEPS_PER_SECOND 16
-
 typedef enum { MATCH_READY, MATCH_AUTO, MATCH_TELEOP, MATCH_DONE } match_phase_t;
 
 typedef struct {
@@ -20,6 +18,9 @@ void match_start(match_t *match);
 
 /* Advances the clock one step. */
 void match_step(match_t *match);
+
+/* True while the player controls the robot. */
+bool match_enabled(const match_t *match);
 
 /* Seconds on the arena timer. */
 uint8_t match_seconds(const match_t *match);

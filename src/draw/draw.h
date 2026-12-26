@@ -13,6 +13,8 @@ enum {
 
 void draw_set_palette(void);
 void fill(uint8_t color, int x, int y, int w, int h);
+/* Fills a convex shape, in the clip region. gfx_FillTriangle divides twice on every line, which took a third of a frame. */
+void fill_convex(uint8_t color, const int corners[][2], uint8_t count);
 void panel(int x, int y, int w, int h);
 void text(const char *s, int x, int y, uint8_t color, uint8_t sx, uint8_t sy);
 void text_centered(const char *s, int cx, int y, uint8_t color, uint8_t sx, uint8_t sy);

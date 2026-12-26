@@ -1,6 +1,6 @@
 #include "render_parts.h"
 
-/* This game has no pieces. games/crescendo/draw_pieces.c draws a few, games/rebuilt/draw_pieces.c hundreds. */
+/* This game has no pieces. games/sandbox draws several kinds, games/rebuilt hundreds of one. */
 
 void pieces_begin(void)
 {
@@ -17,7 +17,7 @@ void pieces_draw_resting(const view_t *view, const sim_t *sim, const area_t *are
     (void)view, (void)sim, (void)area;
 }
 
-uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, int16_t (*spots)[2])
+uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, area_t *spots)
 {
     (void)view, (void)sim, (void)flying, (void)spots;
     return 0;

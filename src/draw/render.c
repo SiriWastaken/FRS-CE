@@ -1,13 +1,14 @@
 #include "render.h"
 
 #include <graphx.h>
+#include <string.h>
 #include <ti/sprintf.h>
 
 #include "draw.h"
 #include "render_field.h"
 #include "timing.h"
 
-#define VERSION "v0.10"
+#define VERSION "v0.11"
 #define MARGIN 14
 
 /* FRS wordmark, 58x16, with the red triangle in the counter of the R. */
@@ -64,7 +65,16 @@ static void draw_home(const app_t *app)
 {
     draw_header();
     text(game_info.season, MARGIN, 40, C_METAL, 1, 1);
-    text(game_info.title, MARGIN, 52, C_INK, 4, 6);
+    uint8_t scale = 4;
+    gfx_SetTextScale(1, 1);
+    while (scale > 2 && gfx_GetStringWidth(game_info.title) * scale > GFX_LCD_WIDTH - 2 * MARGIN)
+        scale--;
+    text(game_info.title, MARGIN, 76 - scale * 6, C_INK, scale, scale * 3 / 2);
+    const score_entry_t *top = scores_top(app->scores, ROBOT_COUNT);
+    char value[24] = "Best: none yet";
+    if (top)
+        boot_sprintf(value, "Best: %u by %s", (unsigned)top->best, top->team);
+    text(value, 160, 40, top ? C_GOLD : C_MUTED, 1, 1);
 
     for (uint8_t i = 0; i < HOME_ITEM_COUNT; i++) {
         int y = 110 + i * 27;
@@ -106,15 +116,18 @@ static void draw_robots(const app_t *app)
             fill(C_SURFACE, MARGIN, y, 74, 18);
             fill(C_GREEN, MARGIN, y, 3, 18);
         }
-        text(robots[first + i].team, MARGIN + 8, y + 2, selected ? C_INK : C_MUTED, 2, 2);
+        text(robots[first + i].team, MARGIN + 8, y + 2, selected ? C_INK : C_MUTED, strlen(robots[first + i].team) > 4 ? 1 : 2, 2);
     }
 
     text(spec->name, 94, 34, C_GOLD, 1, 1);
     text(spec->robot, 94, 46, C_METAL, 1, 1);
-    panel(94, 58, 212, 152);
+    panel(94, 58, 212, 162);
     const char *label;
-    for (uint8_t row = 0; (label = game_stat(row, spec, value)); row++)
+    uint8_t row;
+    for (row = 0; (label = game_stat(row, spec, value)); row++)
         stat_row(row, label, value);
+    boot_sprintf(value, "%u", (unsigned)app->scores[app->robot].best);
+    stat_row(row, "Best score", app->scores[app->robot].best ? value : "-");
     draw_footer("Up/Down: Robot  Enter: Play     * = estimate");
 }
 

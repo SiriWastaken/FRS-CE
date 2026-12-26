@@ -5,6 +5,8 @@
 
 #include "sim.h"
 
+#define PI 3.14159265358979
+
 static const drive_t idle;
 
 /* A fixed robot, so that changing the real ones does not change what is tested. */
@@ -67,8 +69,8 @@ static void check_apart(const sim_t *sim)
 static void test_trig(void)
 {
     for (int a = 0; a < 65536; a += 37) {
-        assert(fabs(trig_sin(a) - 256 * sin(a * M_PI / 32768)) < 1.6);
-        assert(fabs(trig_cos(a) - 256 * cos(a * M_PI / 32768)) < 1.6);
+        assert(fabs(trig_sin(a) - 256 * sin(a * PI / 32768)) < 1.6);
+        assert(fabs(trig_cos(a) - 256 * cos(a * PI / 32768)) < 1.6);
     }
 }
 
@@ -307,7 +309,7 @@ static void test_clock(void)
             match_t late = match;
             match_add_fuel(&late, ALLIANCE_BLUE);
             assert(late.score[ALLIANCE_BLUE] == 2);
-            for (int j = 0; j < 3 * MATCH_STEPS_PER_SECOND; j++)
+            for (int j = 0; j < 3 * SIM_STEPS_PER_SECOND; j++)
                 match_step(&late, 0);
             match_add_fuel(&late, ALLIANCE_BLUE);
             match_add_fuel(&late, ALLIANCE_RED);
@@ -319,7 +321,7 @@ static void test_clock(void)
             steps++;
         }
     }
-    assert(match.phase == MATCH_DONE && steps == (20 + 3 + 140 + 3) * MATCH_STEPS_PER_SECOND);
+    assert(match.phase == MATCH_DONE && steps == (20 + 3 + 140 + 3) * SIM_STEPS_PER_SECOND);
 
     for (int coin = 0; coin < 2; coin++) { /* AUTO tie */
         match_start(&match);
@@ -425,11 +427,11 @@ static void test_chassis_aim(void)
             sim.robot.spec = &fixed;
             robot_t *r = place(&sim, side ? 651.22 - 90 : 90, side ? 317.69 - 60 : 60, degrees);
             r->fuel = 20;
-            double aim = atan2(158.8 - 60, 182.1 - 90) + side * M_PI;
+            double aim = atan2(158.8 - 60, 182.1 - 90) + side * PI;
             for (int i = 0; i < T(200); i++) {
                 int before = r->fuel;
                 run(&sim, (drive_t){ .shoot = true }, 1);
-                double error = remainder(r->body.heading * M_PI / 32768 - aim, 2 * M_PI);
+                double error = remainder(r->body.heading * PI / 32768 - aim, 2 * PI);
                 assert(r->fuel == before || fabs(error) < 0.08);
             }
             assert(r->fuel == 0 && sim.match.score[side] == 20);
@@ -488,7 +490,7 @@ static void test_enabled(void)
         robot_t *r = place(&sim, 100, 60, 0);
         r->fuel = 8;
         sim.match.phase = phase;
-        sim.match.steps_left = 3 * MATCH_STEPS_PER_SECOND;
+        sim.match.steps_left = 3 * SIM_STEPS_PER_SECOND;
         int x = r->body.x;
         run(&sim, held, T(20));
         assert((r->body.x != x) == enabled && (r->fuel != 8) == enabled);
@@ -497,7 +499,7 @@ static void test_enabled(void)
     /* Skipped steps still run the clock. */
     sim_reset(&sim, ALLIANCE_BLUE, &tester);
     sim_start(&sim);
-    for (int i = 0; i < 20 * MATCH_STEPS_PER_SECOND; i++)
+    for (int i = 0; i < 20 * SIM_STEPS_PER_SECOND; i++)
         i % 3 ? sim_skip(&sim) : (void)sim_step(&sim, &idle);
     assert(sim.match.phase == MATCH_PAUSE);
 }

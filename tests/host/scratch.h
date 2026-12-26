@@ -24,3 +24,8 @@
 #define pieces_changes scratch_pieces_changes
 #define pieces_pixels scratch_pieces_pixels
 #define note_draw scratch_note_draw
+#define loose_begin scratch_loose_begin
+#define loose_draw_resting scratch_loose_draw_resting
+#define loose_draw_moving scratch_loose_draw_moving
+#define loose_remember scratch_loose_remember
+#define loose_changes scratch_loose_changes

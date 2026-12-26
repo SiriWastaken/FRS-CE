@@ -12,7 +12,6 @@
 
 /* The robot's abilities, and the rules that tie it to the fuel and the match. No calculator headers and no drawing. */
 
-#define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
 #define SIM_SOLIDS (FUEL_SOLIDS + 4) /* the trench arms come last: only tall robots hit them */
 
 typedef struct {

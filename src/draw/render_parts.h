@@ -36,7 +36,8 @@ void background_restore(const area_t *area);
 /* The parts that robots drive under. */
 void background_draw_overhead(void);
 
-/* --- draw_pieces.c of each game. Its pieces.h defines pieces_shown_t and PIECES_MAX_MOVING --- */
+/* --- draw_pieces.c of each game. If its pieces are in a loose_t, render_loose.h does the work.
+       Its pieces.h defines pieces_shown_t and PIECES_MAX_MOVING --- */
 
 void pieces_begin(void);
 
@@ -44,7 +45,7 @@ void pieces_begin(void);
 void pieces_draw_resting(const view_t *view, const sim_t *sim, const area_t *area);
 
 /* Draws the pieces that are rolling, or that are in the air, and adds where they were drawn to `spots`. Returns their number. */
-uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, int16_t (*spots)[2]);
+uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, area_t *spots);
 
 /* Remembers which pieces are at rest in a buffer. */
 void pieces_remember(pieces_shown_t *shown, const sim_t *sim);
@@ -53,7 +54,7 @@ void pieces_remember(pieces_shown_t *shown, const sim_t *sim);
 void pieces_changes(const pieces_shown_t *shown, const view_t *view, const sim_t *sim,
                     void (*changed)(const view_t *view, const sim_t *sim, area_t area));
 
-/* Width and height of one piece. */
+/* Width and height of the largest piece. */
 uint8_t pieces_pixels(uint8_t zoom);
 
 /* --- render_robot.c --- */

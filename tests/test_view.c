@@ -28,17 +28,17 @@ static void test_view(void)
             int x = view_screen_x(&view, cx), y = view_screen_y(&view, cy);
             assert(x > 0 && x < VIEW_WIDTH && y > VIEW_TOP && y < VIEW_BOTTOM);
         }
-        /* A robot that drives about stays at least 30 in inside the view, or as far as the field edge allows,
+        /* A robot that drives about stays at least 14 pixels, at 1x, inside the view, or as far as the field edge allows,
            and the camera moves only now and then. */
         int x = FIELD_LENGTH / 2, y = FIELD_WIDTH / 2, dx = 0, dy = 0, moves = 0;
-        const int margin = view_pixels(&view, FIELD_UNITS(30)) - 1;
+        const int margin = (14 << view.zoom) - 1, edge = FIELD_IS_SMALL ? 72 : 136, step = FIELD_IS_SMALL ? 36 : 88;
         view_follow(&view, x, y);
         for (int i = 0; i < 20000; i++) {
             if (rand() % 25 == 0)
-                dx = (rand() % 3 - 1) * 88, dy = (rand() % 3 - 1) * 88; /* 14 ft/s */
-            if (x + dx > 136 && x + dx < FIELD_LENGTH - 136)
+                dx = (rand() % 3 - 1) * step, dy = (rand() % 3 - 1) * step; /* 14 ft/s, or 6 */
+            if (x + dx > edge && x + dx < FIELD_LENGTH - edge)
                 x += dx;
-            if (y + dy > 136 && y + dy < FIELD_WIDTH - 136)
+            if (y + dy > edge && y + dy < FIELD_WIDTH - edge)
                 y += dy;
             const view_t before = view;
             view_follow(&view, x, y);

@@ -36,6 +36,14 @@ static void dot(int x, int y, uint8_t c)
 
 void gfx_SetPalette(const void *palette, unsigned size, int offset) { (void)palette, (void)size, (void)offset; }
 void gfx_SetClipRegion(int x0, int y0, int x1, int y1) { clip[0] = x0, clip[1] = y0, clip[2] = x1, clip[3] = y1; }
+_Bool gfx_GetClipRegion(gfx_region_t *r)
+{
+    if (r->xmin < clip[0]) r->xmin = clip[0];
+    if (r->ymin < clip[1]) r->ymin = clip[1];
+    if (r->xmax > clip[2]) r->xmax = clip[2];
+    if (r->ymax > clip[3]) r->ymax = clip[3];
+    return r->xmin < r->xmax && r->ymin < r->ymax;
+}
 void gfx_SetColor(uint8_t c) { color = c; }
 void gfx_SetTransparentColor(uint8_t c) { clear_color = c; }
 void gfx_SetTextFGColor(uint8_t c) { text_color = c; }
@@ -55,6 +63,7 @@ void gfx_FillRectangle_NoClip(int x, int y, int w, int h)
     gfx_FillRectangle(x, y, w, h);
 }
 
+void gfx_HorizLine_NoClip(int x, int y, int w) { gfx_FillRectangle_NoClip(x, y, w, 1); }
 void gfx_HorizLine(int x, int y, int w) { gfx_FillRectangle(x, y, w, 1); }
 
 void gfx_Rectangle(int x, int y, int w, int h)
@@ -101,6 +110,42 @@ gfx_sprite_t *gfx_GetSprite(gfx_sprite_t *sprite, int x, int y)
     return sprite;
 }
 
+/* Rows of: how many are see-through, how many are not, and those. A row ends when it is full. */
+gfx_rletsprite_t *gfx_ConvertToRLETSprite(const gfx_sprite_t *from, gfx_rletsprite_t *to)
+{
+    const uint8_t width = from->width, height = from->height, *in = from->data;
+    uint8_t *out = to->data;
+    to->width = width, to->height = height;
+    for (int row = 0; row < height; row++)
+        for (int x = 0; x < width;) {
+            int clear = 0, solid = 0;
+            while (x < width && *in == clear_color)
+                in++, x++, clear++;
+            *out++ = clear;
+            if (x == width)
+                break;
+            uint8_t *count = out++;
+            while (x < width && *in != clear_color) {
+                assert(out < in); /* packed in place: never over what is still to be read */
+                *out++ = *in++, x++, solid++;
+            }
+            *count = solid;
+        }
+    return to;
+}
+
+void gfx_RLETSprite(const gfx_rletsprite_t *sprite, int x, int y)
+{
+    const uint8_t *in = sprite->data;
+    for (int row = 0; row < sprite->height; row++)
+        for (int i = 0; i < sprite->width;) {
+            i += *in++;
+            if (i < sprite->width)
+                for (int solid = *in++; solid; solid--, i++)
+                    dot(x + i, y + row, *in++);
+        }
+}
+
 /* No font here: a letter is a pattern that depends on its code. */
 void gfx_PrintStringXY(const char *s, int x, int y)
 {
@@ -127,23 +172,67 @@ static void check_frame(uint8_t fps)
     scratch_field_reset();
     scratch_field(&view, &sim, fps);
     for (int i = 0; i < GFX_LCD_WIDTH * GFX_LCD_HEIGHT; i++)
-        if (shown[turn][0][i] != scratch[0][i]) {
+        if (shown[turn][i / 320][i % 320] != scratch[i / 320][i % 320]) {
             printf("frame %ld (%s, zoom %d) differs at %d,%d\n", frame_count, sim.robot.spec->team, view.zoom, i % 320, i / 320);
             assert(false);
         }
     turn ^= 1;
     frame_count++;
     for (int i = 0; i < GFX_LCD_WIDTH * GFX_LCD_HEIGHT; i++)
-        assert(scratch[0][i] < C_COUNT);
+        assert(scratch[i / 320][i % 320] < C_COUNT);
     if (rand() % 400 == 0) { /* a menu was opened */
         memset(shown, C_GOLD, sizeof shown);
         render_field_reset();
     }
 }
 
+/* fill_convex against the exact edges of random triangles, and against itself in four parts and the other way round. */
+static void test_convex(void)
+{
+    static buffer_t whole, parts;
+    for (int i = 0; i < 3000; i++) {
+        int p[2][3][2];
+        for (int j = 0; j < 3; j++) {
+            p[0][j][0] = p[1][2 - j][0] = rand() % 500 - 90;
+            p[0][j][1] = p[1][2 - j][1] = i % 9 ? rand() % 300 - 30 : 50; /* some are flat */
+        }
+        memset(whole, 0, sizeof whole);
+        memset(parts, 0, sizeof parts);
+        gfx_SetClipRegion(0, VIEW_TOP, VIEW_WIDTH, VIEW_BOTTOM);
+        screen = whole;
+        fill_convex(1, p[0], 3);
+        screen = parts;
+        const int x = 1 + rand() % 318, y = VIEW_TOP + 1 + rand() % 198;
+        for (int part = 0; part < 4; part++) {
+            gfx_SetClipRegion(part & 1 ? x : 0, part & 2 ? y : VIEW_TOP, part & 1 ? VIEW_WIDTH : x, part & 2 ? VIEW_BOTTOM : y);
+            fill_convex(1, p[part & 1], 3);
+        }
+        assert(!memcmp(whole, parts, sizeof whole));
+        for (int row = VIEW_TOP; row < VIEW_BOTTOM; row++) {
+            double low = 1e9, high = -1e9;
+            for (int j = 0; j < 3; j++) {
+                const int *a = p[0][j], *b = p[0][(j + 1) % 3];
+                if ((a[1] <= row) == (b[1] <= row) && a[1] != row && b[1] != row)
+                    continue;
+                const double at = a[1] == b[1] ? a[0] : a[0] + (double)(b[0] - a[0]) * (row - a[1]) / (b[1] - a[1]);
+                low = at < low ? at : low;
+                high = at > high ? at : high;
+            }
+            for (int column = 0; column < VIEW_WIDTH; column++) {
+                if (whole[row][column])
+                    assert(column > low - 1.2 && column < high + 1.2);
+                else
+                    assert(column < low + 1.2 || column > high - 1.2);
+            }
+        }
+    }
+    gfx_SetClipRegion(0, 0, GFX_LCD_WIDTH, GFX_LCD_HEIGHT);
+}
+
 int main(void)
 {
     srand(1);
+    test_convex();
     render_field_begin();
     scratch_field_begin();
     for (int game = 0; game < ROBOT_COUNT * (ROBOT_COUNT <= 8 ? 2 : 1); game += ROBOT_COUNT <= 8 ? 1 : 2) { /* few robots: each on both sides */

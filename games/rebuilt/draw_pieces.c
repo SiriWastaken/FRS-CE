@@ -98,7 +98,7 @@ void pieces_draw_resting(const view_t *view, const sim_t *sim, const area_t *are
     }
 }
 
-uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, int16_t (*spots)[2])
+uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, area_t *spots)
 {
     const fuel_t *fuel = &sim->fuel;
     const uint8_t size = fuel_size[view->zoom];
@@ -116,8 +116,7 @@ uint8_t pieces_draw_moving(const view_t *view, const sim_t *sim, bool flying, in
             gfx_TransparentSprite_NoClip(sprite, x, y); /* faster, and nearly always possible */
         else
             gfx_TransparentSprite(sprite, x, y);
-        spots[count][0] = x;
-        spots[count++][1] = y;
+        spots[count++] = (area_t){ x, y, x + size, y + size };
     }
     return count;
 }

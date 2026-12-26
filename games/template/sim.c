@@ -1,10 +1,5 @@
 #include "sim.h"
 
-/* Inches per second to position units per step. */
-#define SPEED(ips)  ((int)((ips) * 8L * 256 / SIM_STEPS_PER_SECOND))
-#define MAX_SPIN    (65536 / SIM_STEPS_PER_SECOND) /* one turn per second */
-#define SPIN_ACCEL  (MAX_SPIN / 4)
-
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
 {
     sim->robot = (robot_t){
@@ -42,17 +37,11 @@ bool sim_step(sim_t *sim, const drive_t *drive)
         return false;
     match_step(&sim->match);
 
-    int speed = spec->speed * (SPEED(12) / 2) / 5;
-    if (drive->x && drive->y)
-        speed = speed / 256 * 181; /* same speed on diagonals */
     const body_t old = robot->body;
-    drive_move(&robot->body, drive->x * speed, drive->y * speed, drive->turn * MAX_SPIN,
-               spec->accel * (SPEED(12) / SIM_STEPS_PER_SECOND), SPIN_ACCEL);
-    const bool moved = robot->body.x != old.x || robot->body.y != old.y || robot->body.heading != old.heading;
-    if (moved) {
-        box_t box = drive_box(&robot->body, spec->length * FIELD_UNITS(0.5), spec->width * FIELD_UNITS(0.5));
-        drive_collide(&robot->body, &box, sim->solids, FIELD_SOLIDS);
-    }
+    drive_robot(&robot->body, spec->drivetrain, drive, drive_speed(spec->speed), drive_accel(spec->accel),
+                drive_turn(drive, spec->drivetrain) * DRIVE_MAX_SPIN);
+    box_t box = drive_outline(&robot->body, spec->length, spec->width);
+    const bool moved = drive_settle(&robot->body, &old, &box, sim->solids, FIELD_SOLIDS);
 
     /* Your game goes here: drive->shoot is true while Alpha is held. */
 

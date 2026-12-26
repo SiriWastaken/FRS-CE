@@ -1,11 +1,9 @@
 #include "view.h"
 
-#include "field.h"
-
 #define SCALE_SHIFT 12
-#define MARGIN FIELD_UNITS(8)     /* space shown past the walls, so they stay visible */
-
-#define CLEAR  FIELD_UNITS(30)    /* kept between the point followed and the edge of the view */
+/* The same number of pixels on every field: 8 and 30 in on an FRC field. */
+#define MARGIN (int)(FIELD_UNITS(8) * 245L / VIEW_SCALE)  /* space shown past the walls, so they stay visible */
+#define CLEAR  (int)(FIELD_UNITS(30) * 245L / VIEW_SCALE) /* kept between the point followed and the edge of the view */
 
 /* Half the viewport in field units at 1x. */
 #define HALF_WIDTH  (int)(VIEW_WIDTH / 2 * 4096L / VIEW_SCALE)

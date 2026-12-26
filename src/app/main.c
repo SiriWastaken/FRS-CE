@@ -4,6 +4,7 @@
 #include "input.h"
 #include "menu.h"
 #include "render.h"
+#include "save_scores.h"
 #include "settings.h"
 #include "timing.h"
 #define STEP_TICKS (CLOCKS_PER_SEC / SIM_STEPS_PER_SECOND)
@@ -34,6 +35,7 @@ int main(void)
 
     settings_load(&app);
     scores_load(app.scores, ROBOT_COUNT);
+    bool new_record = false;
     alliance_t saved = app.alliance;
     clock_t busy = 0;
     uint8_t frames = 0;
@@ -46,7 +48,10 @@ int main(void)
         bool redraw = menu_handle(&app, input_poll());
         if (app.screen == SCREEN_GAME) {
             const robot_t *robot = &app.sim.robot;
+            const bool was_finished = sim_finished(&app.sim);
             redraw |= run_simulation(&app.sim, &last);
+            if (!was_finished && sim_finished(&app.sim)) /* once per match, not on every loop after it */
+                new_record |= scores_update(&app.scores[app.robot], app.sim.match.score[app.sim.robot.alliance]);
             view_follow(&app.view, robot->body.x >> 8, robot->body.y >> 8);
             timing_mark(TIME_PHYSICS);
         } else {
@@ -70,6 +75,8 @@ int main(void)
 
     if (app.alliance != saved)
         settings_save(&app);
+    if (new_record)
+        scores_save(app.scores, ROBOT_COUNT);
     return 0;
 
 }

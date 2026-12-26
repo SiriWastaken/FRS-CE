@@ -12,9 +12,11 @@
 #define GAME_ABOUT_LINES 6
 
 typedef struct {
-    const char *title;  /* as large text on the home screen: at most 9 letters */
+    const char *title;  /* on the home screen, as large as fits: at most 18 letters */
     const char *season;
+    const char *save;   /* AppVar for the best scores: at most 8 capital letters, different in every game */
     const char *play;   /* the first menu item */
+    bool teamwork;      /* both robots play for one score, as in VEX IQ: only that one is shown */
     const char *about[GAME_ABOUT_LINES];
 } game_info_t;
 

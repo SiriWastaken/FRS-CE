@@ -35,12 +35,6 @@
 #define SOURCE_X     FIELD_UNITS(74.3)
 #define SOURCE_Y     FIELD_UNITS(42.87)
 
-/* A blue x for either alliance. */
-static inline int field_x(int x, alliance_t alliance)
-{
-    return alliance == ALLIANCE_RED ? FIELD_LENGTH - x : x;
-}
-
 /* What robots and notes cannot go through. The stage core is high enough to drive under. */
 #define FIELD_SOLIDS 14
 #define FIELD_SOLID_SOURCE 12 /* index of the blue alliance's source; the red one follows */

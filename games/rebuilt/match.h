@@ -8,8 +8,6 @@
 
 /* Match clock, hub status and score. Manual sections 6.4 and 6.5. No calculator headers. */
 
-#define MATCH_STEPS_PER_SECOND 16
-
 typedef enum {
     MATCH_READY, /* waiting for the player to start */
     MATCH_AUTO,

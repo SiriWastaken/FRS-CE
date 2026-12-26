@@ -9,7 +9,7 @@
 
 typedef struct {
     /* The shared code uses all of these. */
-    const char *team;  /* up to 4 letters. Digits are also written on the robot */
+    const char *team;  /* up to 7 letters. Digits are also written on the robot */
     const char *name;
     const char *robot;
     uint8_t turrets;   /* 0 = a fixed shooter at the rear. Drawing only */
@@ -21,6 +21,7 @@ typedef struct {
     /* Your own from here on. */
     uint8_t speed;     /* tenths of a ft/s */
     uint8_t accel;     /* ft/s2 */
+    uint8_t drivetrain; /* drivetrain_t, in src/engine/drive.h */
 } robot_spec_t;
 
 #define ROBOT_COUNT 2

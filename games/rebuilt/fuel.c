@@ -3,22 +3,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "random.h"
+
 #define RADIUS       FIELD_UNITS(2.955) /* 5.91 in across, manual 5.10 */
 #define OPENING      FIELD_UNITS(20.85) /* hub opening, centre to flat */
 #define INTAKE_DEPTH FIELD_UNITS(7.5)   /* more than a robot travels between two sweeps */
 #define BUMPER       FIELD_UNITS(3.5)   /* the intake is as wide as the frame inside the bumpers */
 #define EXIT_STEPS   1                  /* between fuel leaving a hub */
 #define STOP_SPEED   512
-
-int fuel_random(fuel_t *fuel, int limit)
-{
-    uint16_t s = fuel->seed;
-    s ^= (unsigned)s << 7;
-    s ^= s >> 9;
-    s ^= (unsigned)s << 8;
-    fuel->seed = s;
-    return s % limit;
-}
 
 int fuel_tile_x(uint8_t column) { return FUEL_X0 + column * FUEL_TILE; }
 int fuel_tile_y(uint8_t row)    { return FUEL_Y0 + row * FUEL_TILE; }
@@ -134,8 +126,6 @@ void fuel_reset(fuel_t *fuel, const box_t *solids)
     fuel->moving_count = 0;
     fuel->hub_queue[0] = fuel->hub_queue[1] = 0;
     fuel->hub_timer = 0;
-    if (!fuel->seed)
-        fuel->seed = 610;
     add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 - half, 12, 17, 204);
     add_block(fuel, FIELD_LENGTH / 2, FIELD_WIDTH / 2 + half, 12, 17, 204 - 8);
     add_block(fuel, depot_x, depot_y, 4, 6, 24);
@@ -309,8 +299,8 @@ static void empty_hubs(fuel_t *fuel)
         if (!fuel->hub_queue[a])
             continue;
         int x = FIELD_UNITS(182.11 + 23.5) + RADIUS;
-        int y = FIELD_WIDTH / 2 + (2 * fuel_random(fuel, 4) - 3) * FIELD_UNITS(5.9);
-        int vx = 8000 + fuel_random(fuel, 10000), vy = fuel_random(fuel, 12001) - 6000; /* 60 to 140 in/s */
+        int y = FIELD_WIDTH / 2 + (2 * random_below(&fuel->seed, 4) - 3) * FIELD_UNITS(5.9);
+        int vx = 8000 + random_below(&fuel->seed, 10000), vy = random_below(&fuel->seed, 12001) - 6000; /* 60 to 140 in/s */
         if (a == ALLIANCE_RED) {
             x = FIELD_LENGTH - x;
             vx = -vx;

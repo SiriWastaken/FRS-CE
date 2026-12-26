@@ -3,21 +3,16 @@
 #include <stdlib.h>
 
 #include "aim.h"
+#include "random.h"
 
-/* Inches per second to position units per step. */
-#define SPEED(ips)  ((int)((ips) * 8L * 256 / SIM_STEPS_PER_SECOND))
-
-/* Tuning shared by every robot. The rest comes from its spec. */
-#define MAX_SPIN     (65536 / SIM_STEPS_PER_SECOND) /* one turn per second */
-#define SPIN_ACCEL   (MAX_SPIN / 4)
-#define MOVING_SPEED SPEED(12)
+#define MOVING_SPEED STEP_SPEED(12)
 #define SHOT_SPEED   (480 * 8 / SIM_STEPS_PER_SECOND) /* field units per step: 480 in/s across the ground */
 #define MISS_OFFSET  FIELD_UNITS(48) /* hits the wall beside the speaker */
 #define NEAR         FIELD_UNITS(4)  /* close enough to the amp or the source to use it */
 
 static box_t robot_box(const robot_t *robot)
 {
-    return drive_box(&robot->body, robot->spec->length * FIELD_UNITS(0.5), robot->spec->width * FIELD_UNITS(0.5));
+    return drive_outline(&robot->body, robot->spec->length, robot->spec->width);
 }
 
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
@@ -93,11 +88,12 @@ static void shoot(sim_t *sim, robot_t *robot, shot_t shot, int dx, int dy)
 
     /* ponytail: turrets turn instantly. */
     const bool moving = abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED;
-    if (scores && notes_random(&sim->notes, 100) >= (moving ? robot->spec->moving_hits : robot->spec->accuracy)) {
+    if (scores && random_below(&sim->notes.seed, 100) >= (moving ? robot->spec->moving_hits : robot->spec->accuracy)) {
         scores = false;
         dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* on the robot's side */
     }
-    if (notes_launch(&sim->notes, robot->body.x, robot->body.y, dx, dy, SHOT_SPEED, scores))
+    const loose_t notes = notes_loose(&sim->notes);
+    if (loose_launch(&notes, 0, robot->body.x, robot->body.y, dx, dy, SHOT_SPEED, scores))
         robot->note = false;
 }
 
@@ -110,12 +106,8 @@ static bool held_for(const robot_t *robot, uint8_t hundredths)
 static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
 {
     const robot_spec_t *spec = robot->spec;
-    const int accel = spec->accel * (SPEED(12) / SIM_STEPS_PER_SECOND);
-    int speed = spec->speed * (SPEED(12) / 2) / 5;
-    if (drive->x && drive->y)
-        speed = speed / 256 * 181; /* same speed on diagonals */
+    int spin = drive_turn(drive, DRIVE_SWERVE) * DRIVE_MAX_SPIN;
 
-    int spin = drive->turn * MAX_SPIN;
     if (drive->shoot && robot->note) {
         const shot_t shot = sim_shot(sim);
         if (shot != robot->aiming)
@@ -136,7 +128,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
             else
                 to_pass(robot, &dx, &dy);
             if (!spec->turrets) { /* shoots over its back, so that the intake faces the field */
-                const int auto_spin = aim_spin(robot->body.heading + 0x8000, dx, dy, MAX_SPIN, &aimed);
+                const int auto_spin = aim_spin(robot->body.heading + 0x8000, dx, dy, DRIVE_MAX_SPIN, &aimed);
                 if (!drive->turn) /* the turn keys always win */
                     spin = auto_spin;
             }
@@ -148,7 +140,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
     }
     if (robot->wait)
         robot->wait--;
-    drive_move(&robot->body, drive->x * speed, drive->y * speed, spin, accel, SPIN_ACCEL);
+    drive_robot(&robot->body, DRIVE_SWERVE, drive, drive_speed(spec->speed), drive_accel(spec->accel), spin);
 }
 
 /* The human player hands a note to an empty robot at its source, one a second. */
@@ -158,11 +150,6 @@ static bool at_source(const sim_t *sim, const box_t *robot)
     contact_t hit;
     source.hy += NEAR;
     return boxes_collide(robot, &source, &hit);
-}
-
-static bool body_moved(const body_t *now, const body_t *old)
-{
-    return now->x != old->x || now->y != old->y || now->heading != old->heading;
 }
 
 bool sim_step(sim_t *sim, const drive_t *drive)
@@ -180,14 +167,13 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     move_robot(sim, robot, enabled ? drive : &stop);
 
     box_t box = robot_box(robot);
-    if (body_moved(&robot->body, &old))
-        drive_collide(&robot->body, &box, sim->solids, FIELD_SOLIDS);
-    const bool moved = body_moved(&robot->body, &old);
+    const bool moved = drive_settle(&robot->body, &old, &box, sim->solids, FIELD_SOLIDS);
 
     if (enabled && field_x(box.x, robot->alliance) - box_extent_x(&box) > START_X)
         match_leave(match, robot->alliance);
 
-    if (notes_touch(&sim->notes, &box, enabled && !robot->note)) {
+    const loose_t notes = notes_loose(&sim->notes);
+    if (loose_touch(&notes, &box, enabled && !robot->note)) {
         robot->note = true;
     } else if (enabled && !robot->note && !robot->wait && sim->source && at_source(sim, &box)) {
         sim->source--;
@@ -195,8 +181,10 @@ bool sim_step(sim_t *sim, const drive_t *drive)
         robot->wait = SIM_STEPS_PER_SECOND;
     }
 
-    const bool flying = notes_moving(&sim->notes);
-    for (uint8_t scored = notes_step(&sim->notes, sim->solids); scored; scored--)
+    const bool flying = loose_moving(&notes);
+    uint8_t scored = 0;
+    loose_step(&notes, sim->solids, FIELD_SOLIDS, &scored);
+    for (; scored; scored--)
         match_add_speaker(match, robot->alliance);
     return moved || flying || robot->note != held || (match->amplified != 0) != amplified ||
            match->steps_left % SIM_STEPS_PER_SECOND == 0 || sim_waiting(sim);

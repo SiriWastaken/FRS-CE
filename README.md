@@ -2,6 +2,14 @@
 
 FRC robot games for the TI-84 Plus CE family, in C: a simplified, offline take on the [FRS Simulator](https://frsim.com). Unofficial.
 
+**[Download the latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest)** and follow the **[install guide](INSTALL.md)**. It is free, and starts from a calculator straight out of the box.
+
+<!-- Video of a real calculator goes here -->
+
+![All 23 robots playing a match of REBUILT side by side](docs/robots-rebuilt.gif)
+
+All 23 of REBUILT's robots play a match on the same clock, each on its own route. It runs ahead between scenes, marked >>. An autopilot drives, so the scores say little about the real robots.
+
 | Game | File | Name on the calculator | Robots |
 |---|---|---|---|
 | [REBUILT](games/rebuilt/README.md) (2026) | `FRSCEREBUILT.8xp` | `REBUILT` | 23 real ones |
@@ -9,58 +17,19 @@ FRC robot games for the TI-84 Plus CE family, in C: a simplified, offline take o
 
 Each game is one program, and they can be installed together. They are built for the whole family: TI-84 Plus CE, CE-T and Python editions, and TI-83 Premium CE. Only the CE-T has been tried. To make another game, start from the [template](games/template/README.md).
 
-**Status: v0.10.** Single player: pick a robot and drive it through a full match. There is no climbing and there are no penalties. Both games are confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
-
-| ![REBUILT](docs/text/rebuilt.png) | ![CRESCENDO](docs/text/crescendo.png) |
-|---|---|
-| ![4414 collects fuel and scores it in REBUILT](docs/rebuilt.gif) | ![254 collects and shoots notes in CRESCENDO](docs/crescendo.gif) |
-
-<a name="robots"></a>
-
-## ![Robots](docs/text/robots.png)
-
-Six of REBUILT's 23 robots drive the same route through AUTO: 2910, 1690 and 1678 on top, 254, 118 and 2481 below. 1678 turns gold when it raises its hopper to hold more.
-
-![Six robots playing AUTO in REBUILT side by side](docs/robots-rebuilt.gif)
-
-CRESCENDO's four real robots: 254 and 1678 on top, 7558 and 5940 below.
-
-![Four robots playing AUTO in CRESCENDO side by side](docs/robots-crescendo.gif)
-
-These GIFs were recorded from the real programs running in a simulated calculator on a computer, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
-
-<a name="build"></a>
-
-## ![Build](docs/text/build.png)
-
-Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/releases) v15.0, installed here at `~/CEdev`.
-
-```sh
-export PATH=~/CEdev/bin:$PATH
-make -j                   # every game, into bin/
-make GAME=crescendo       # one game
-make -j check             # all tests, run on the computer
-```
-
-The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
+**Status: v0.11.** Single player: pick a robot, drive it through a full match, and beat its best score. There is no climbing and there are no penalties. Both games are confirmed working on a TI-84 Plus CE-T with OS 5.8.0 and arTIfiCE v2.1.
 
 <a name="put-it-on-the-calculator"></a>
 
 ## ![Put it on the calculator](docs/text/install.png)
 
-1. Check the OS version: `2nd`, `+`, `1`.
-2. In TI Connect CE, send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and the games you want, from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) or from `bin/`. Up to v0.9 there was one program, `FRSCE`; it is the same game as `REBUILT`, so delete it.
-   The program needs GRAPHX 14, KEYPADC 2 and FILEIOC 8 or newer.
-   Games install to the archive. Keep them there: launching copies one into RAM, so about 50 KB of RAM must be free (up to 38 KB for the program, the rest for the C libraries). If Cesium flashes `RAM Free` and goes back to its list, there is not enough; archive or delete other programs.
-3. Launch one. It opens on its home screen.
+**[INSTALL.md](INSTALL.md) has every step.** In short:
 
-| OS | How to launch |
-|---|---|
-| 5.4 or earlier | From the `prgm` menu: `Asm(prgmREBUILT)`. `Asm(` is in the catalog (`2nd`, `0`) |
-| 5.5 to 5.8.4 | [arTIfiCE](https://yvantt.github.io/arTIfiCE/) v2.1: `prgm`, TI-Basic if asked, run program `A`, pick the game |
-| 5.8.5 | arTIfiCE **v3**; v2.1 does not work. Its install resets RAM, so follow [its steps](https://yvantt.github.io/arTIfiCE/) first and do step 2 after. Then open AsmHook2 once from `apps` and run the game from `prgm` |
+1. Send the C libraries ([`clibs.8xg`](https://github.com/CE-Programming/libraries/releases/latest)) and a game from the [latest release](https://github.com/SiriWastaken/FRS-CE/releases/latest) with TI Connect CE.
+2. On OS 5.5 or newer, unlock the calculator with [arTIfiCE](https://yvantt.github.io/arTIfiCE/): v2.1 up to OS 5.8.4, v3 for 5.8.5.
+3. Run the game.
 
-Back up anything important in RAM first. A crash in any native program can clear RAM.
+Games install to the archive; keep them there. Launching copies one into RAM, so about 55 KB of RAM must be free. Up to v0.9 there was one program, `FRSCE`; it is the same game as `REBUILT`, so delete it.
 
 <a name="keys"></a>
 
@@ -80,6 +49,35 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 
 2nd, Mode, Alpha and X,T,θ,n sit under the left thumb. They share no keypad column with the arrows, so using them while driving diagonally cannot cause ghost key presses.
 
+<a name="robots"></a>
+
+## ![Robots](docs/text/robots.png)
+
+| ![REBUILT](docs/text/rebuilt.png) | ![CRESCENDO](docs/text/crescendo.png) |
+|---|---|
+| ![4414 collects fuel and scores it in REBUILT](docs/rebuilt.gif) | ![254 collects and shoots notes in CRESCENDO](docs/crescendo.gif) |
+
+In REBUILT, 498, 1678 and 5460 turn gold when they raise their hopper to hold more. CRESCENDO's four real robots are below: 254 and 1678 on top, 7558 and 5940 under them.
+
+![Four robots playing AUTO in CRESCENDO side by side](docs/robots-crescendo.gif)
+
+The GIF of all 23 robots was recorded from the game's code compiled for a computer, and the others from the real programs running in a simulated calculator, with a script pressing the keys. They are not videos of a real calculator, and a real one may run at a different speed.
+
+<a name="build"></a>
+
+## ![Build](docs/text/build.png)
+
+Needs the [CE C/C++ Toolchain](https://github.com/CE-Programming/toolchain/releases) v15.0, installed here at `~/CEdev`.
+
+```sh
+export PATH=~/CEdev/bin:$PATH
+make -j                   # every game, into bin/
+make GAME=crescendo       # one game
+make -j check             # all tests, run on the computer
+```
+
+The linker may warn about `.note.GNU-stack`. That comes from the toolchain's own files and is harmless here.
+
 <a name="structure"></a>
 
 ## ![Structure](docs/text/structure.png)
@@ -87,39 +85,34 @@ Robots with a turret aim whichever way they face. The others turn themselves whi
 | Folder | File | Job |
 |---|---|---|
 | `src/app` | `main.c`, `menu.c`, `input.c`, `settings.c` | Main loop, screens, keypad, and the alliance saved in the AppVar `FRSCECFG`, which all games share |
+| | `save_score.c` | Saves each robot's best score in an archived AppVar, one per game |
 | | `game.h` | The words each game provides |
-| `src/engine` | `drive.c`, `collide.c` | Swerve driving, and being stopped by structures and walls |
-| | `aim.c`, `trig.c`, `units.h` | Aiming, integer sine and cosine, field units |
+| `src/engine` | `drive.c`, `collide.c` | Swerve, mecanum, H-drive and tank driving, and being stopped by structures and walls |
+| | `loose.c` | Game pieces that are tracked one by one |
+| | `periods.c` | The match clock |
+| | `aim.c`, `trig.c`, `random.c`, `units.h` | Aiming, integer sine and cosine, random numbers, field units |
 | | `view.c` | Camera: zoom, following, field-to-screen conversion |
+| | `scores.c` | Best scores: finding a robot's entry, spotting a record |
 | | `timing.c` | Measures the parts of a frame for the Timings screen |
 | `src/draw` | `draw.c`, `render.c` | Palette, drawing helpers, and the menu screens |
 | | `render_field.c` | The field screen: decides what has to be repainted |
 | | `render_background.c`, `render_robot.c`, `render_bars.c` | Its parts |
+| | `render_loose.c` | Draws the pieces of `loose.c` |
 | | `render_parts.h` | What each game's drawing code provides |
 | `games/<name>` | | One game: field, rules, robots, pieces, words and tests. [What each file is for](games/template/README.md) |
 | `tests` | | Tests every game has to pass. `tests/host` stands in for the calculator's graphics library |
 
-Rules and physics use no calculator headers, so they are tested on a computer.
+Rules and physics use no calculator headers, so they are tested on a computer. [What the engine does for a game, and what it does not](docs/ENGINE.md).
 
 <a name="memory-and-hardware"></a>
 
 ## ![Memory and hardware](docs/text/memory.png)
 
-| Item | Bytes | Source |
-|---|---|---|
-| `FRSCEREBUILT.8xp` | 38,137, and 32,732 of static variables | build output, `z80-none-elf-size` |
-| `FRSCECRESCENDO.8xp` | 34,991, and 28,716 of static variables | the same |
-| Saved robot picture, in the static variables | 24,027 | the same |
-| Room for static data and heap | 60,690 | toolchain defaults, `BSSHEAP_LOW`/`HIGH` |
-| Two 320x240 8-bit buffers | 153,600 | all of video memory |
+- The eZ80 has no floating-point unit, so everything is done in integers.
+- All of the game's data has to fit in about 60 KB.
+- Only what changed since the last frame is repainted. That is what makes 16 to 24 frames a second possible.
 
-- The calculator has 256 KB of RAM, but a program does not get all of it. The 60,690-byte region is the budget for simulation state.
-- No dynamic allocation in this code.
-- The eZ80 has no floating-point unit, so the code uses integers only. The screen is redrawn only when something changes.
-- At every zoom only what changed since the last frame is repainted, until the camera jumps. Counted on a computer for REBUILT, the pixels written per frame while driving went from v0.8's 7,100 to 4,300 at 1x, 88,000 to 15,000 at 2x and 88,000 to 48,000 at 4x. An eZ80 interpreter running the real program and graphx puts REBUILT at about 15 frames a second while driving, at every zoom, against 9, 7 and 6 for v0.7. The limit is 16. CRESCENDO gets 14 to 16, the least with every note on the carpet at 4x. The calculator itself has not been timed yet.
-- A picture of the robot is saved while it is not turning. For drawing, its direction is rounded to 1/128 of a turn.
-- Everything is compiled with `-Oz`. At `-O1` and `-O2` this compiler loses the stack in `render_field_begin`, and the program crashes as it opens. A program can be about 64 KB at most.
-- 256 palette colours at 5 bits per channel. The original's dark panel colours merge into the background at that depth, so they are lightened.
+Sizes, frame rates and a compiler bug are in the [technical notes](docs/TECHNICAL.md).
 
 <a name="limitations"></a>
 
@@ -127,9 +120,10 @@ Rules and physics use no calculator headers, so they are tested on a computer.
 
 - It is a program (`.8xp`), not a TI Flash App, so it needs a launcher on newer OS versions.
 - It does not power off when idle. Exit when you are done.
-- The alliance setting is kept in RAM, so a RAM reset clears it.
+- The alliance setting is kept in RAM, so a RAM reset clears it. Best scores are archived and survive one.
+- Best scores are saved when you exit, so a crash loses the ones from that session.
 - No climbing, penalties or ranking points.
-- The frame rate is shown at the bottom right, up to 16. v0.10 showed 16 at both 2x and 4x on a TI-84 Plus CE-T.
+- The frame rate is shown at the bottom right, up to 16 in REBUILT and 24 in CRESCENDO, which has fewer pieces to move. v0.10, which stopped at 16 in both, showed 16 at both 2x and 4x on a TI-84 Plus CE-T.
 - Single player, with no other robots.
 - Not reproduced: the 3D robot, the Mona Sans font, transparency, multiplayer, ranked, leaderboards, accounts, replays, the seasonal theme and sponsor branding.
 

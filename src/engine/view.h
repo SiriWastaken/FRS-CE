@@ -3,16 +3,23 @@
 
 #include <stdint.h>
 
+#include "field.h"
+
 /* Camera over the field. Converts field units to screen pixels. No calculator headers. */
 
 #define VIEW_TOP    22
 #define VIEW_BOTTOM 222
 #define VIEW_WIDTH  320
 #define VIEW_HEIGHT (VIEW_BOTTOM - VIEW_TOP)
-/* Pixels per field unit at 1x, times 4096. The field is 311 px long at 1x.
-   Largest product: 5210 * (245 << 2) = 5.1 million, inside a signed 24-bit int. */
-#define VIEW_SCALE  245
-#define VIEW_ZOOM_MAX 2 /* zoom 0, 1, 2 = 1x, 2x, 4x */
+/* Pixels per field unit at 1x, times 4096: the largest that shows the whole field with its rails.
+   Largest product: a field's length at the largest zoom, about 5.1 million for any field. Inside a signed 24-bit int. */
+#define VIEW_FIT_X ((VIEW_WIDTH - 8) * 4096L / FIELD_LENGTH)
+#define VIEW_FIT_Y ((VIEW_HEIGHT - 12) * 4096L / FIELD_WIDTH)
+#define VIEW_SCALE ((int)(VIEW_FIT_X < VIEW_FIT_Y ? VIEW_FIT_X : VIEW_FIT_Y))
+
+/* FTC and VEX fields are 12 ft, FRC fields 54. Their robots are larger on the screen, so they need less zoom. */
+#define FIELD_IS_SMALL (FIELD_LENGTH < FIELD_UNITS(300))
+#define VIEW_ZOOM_MAX (FIELD_IS_SMALL ? 1 : 2) /* zoom 0, 1, 2 = 1x, 2x, 4x */
 
 typedef struct {
     int x, y; /* field point at the middle of the viewport */

@@ -14,7 +14,7 @@
 #define MAX_OVERHEAD 6
 
 typedef struct { area_t at; uint8_t color; } part_t;
-typedef struct { area_t at; int16_t x[3], y[3]; uint8_t color; } triangle_t;
+typedef struct { area_t at; int corners[3][2]; uint8_t color; } triangle_t;
 
 static part_t scene[MAX_RECTANGLES], overhead[MAX_OVERHEAD];
 static triangle_t triangles[MAX_TRIANGLES];
@@ -66,9 +66,9 @@ void background_add_triangle(const view_t *view, uint8_t color, int points[3][2]
 {
     triangle_t t = { .at = { INT16_MAX, INT16_MAX, INT16_MIN, INT16_MIN }, .color = color };
     for (uint8_t i = 0; i < 3; i++) {
-        const int16_t x = view_screen_x(view, points[i][0]), y = view_screen_y(view, points[i][1]);
-        t.x[i] = x;
-        t.y[i] = y;
+        const int x = view_screen_x(view, points[i][0]), y = view_screen_y(view, points[i][1]);
+        t.corners[i][0] = x;
+        t.corners[i][1] = y;
         if (x < t.at.x0) t.at.x0 = x;
         if (y < t.at.y0) t.at.y0 = y;
         if (x >= t.at.x1) t.at.x1 = x + 1;
@@ -84,8 +84,7 @@ static void draw_triangles(const area_t *area)
     for (const triangle_t *t = triangles; t < triangles + triangle_count; t++) {
         if (t->at.x0 >= area->x1 || t->at.x1 <= area->x0 || t->at.y0 >= area->y1 || t->at.y1 <= area->y0)
             continue;
-        gfx_SetColor(t->color);
-        gfx_FillTriangle(t->x[0], t->y[0], t->x[1], t->y[1], t->x[2], t->y[2]);
+        fill_convex(t->color, t->corners, 3);
     }
 }
 

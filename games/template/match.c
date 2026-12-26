@@ -1,28 +1,31 @@
 #include "match.h"
 
-static const uint8_t phase_seconds[] = { [MATCH_READY] = 0, [MATCH_AUTO] = 15, [MATCH_TELEOP] = 135, [MATCH_DONE] = 0 };
+#include "periods.h"
 
-static void enter(match_t *match, match_phase_t phase)
-{
-    match->phase = phase;
-    match->steps_left = phase_seconds[phase] * MATCH_STEPS_PER_SECOND;
-}
+static const period_t periods[] = {
+    [MATCH_READY] = { 0 },
+    [MATCH_AUTO] = { 15, .enabled = true },
+    [MATCH_TELEOP] = { 135, .enabled = true },
+    [MATCH_DONE] = { 0 },
+};
 
 void match_start(match_t *match)
 {
     *match = (match_t){ 0 };
-    enter(match, MATCH_AUTO);
+    period_enter(periods, MATCH_AUTO, &match->phase, &match->steps_left);
 }
 
 void match_step(match_t *match)
 {
-    if (match->phase != MATCH_READY && match->phase != MATCH_DONE && !--match->steps_left)
-        enter(match, match->phase + 1);
+    period_step(periods, &match->phase, &match->steps_left);
+}
+
+bool match_enabled(const match_t *match)
+{
+    return periods[match->phase].enabled;
 }
 
 uint8_t match_seconds(const match_t *match)
 {
-    if (match->phase == MATCH_READY)
-        return phase_seconds[MATCH_AUTO];
-    return (match->steps_left + MATCH_STEPS_PER_SECOND - 1) / MATCH_STEPS_PER_SECOND;
+    return period_seconds(periods, match->phase, match->steps_left);
 }

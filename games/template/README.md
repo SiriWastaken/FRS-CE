@@ -29,10 +29,11 @@ Change `games/mygame/game.mk` first. `NAME` is the name on the calculator: at mo
 ## Things that bite
 
 - `int` has 24 bits on the calculator: at most 8,388,607. The tests run where it has 32, so they do not notice an overflow. A position times 256 fits; two positions multiplied do not.
+- `src/engine/` already has drivetrains, a match clock, game pieces and random numbers: see [the engine](../../docs/ENGINE.md) before you write your own.
 - There is no floating-point unit. Constants such as `FIELD_UNITS(47.5)` are worked out by the compiler and cost nothing.
 - `field_lights` must change whenever `field_draw` would draw something else. Otherwise the old picture stays.
 - `sim_step` must return true whenever something visible changed.
 - Keep `-Oz` in the makefile. The other levels crash.
 - Use real sizes and points from the game manual, and say where they come from. If you make up a robot, say so in the game.
 
-`games/crescendo` is the better example to read: few pieces and simple rules. `games/rebuilt` shows how to keep hundreds of pieces fast.
+`games/sandbox` has a small example of every part of the engine. `games/crescendo` is the better real game to read: few pieces and simple rules. `games/rebuilt` shows how to keep hundreds of pieces fast.

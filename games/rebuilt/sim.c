@@ -3,15 +3,9 @@
 #include <stdlib.h>
 
 #include "aim.h"
+#include "random.h"
 
-/* Inches per second to position units per step. */
-#define SPEED(ips)  ((int)((ips) * 8L * 256 / SIM_STEPS_PER_SECOND))
-
-/* Tuning shared by every robot. The rest comes from its spec. */
-#define MAX_SPIN    (65536 / SIM_STEPS_PER_SECOND) /* one turn per second */
-#define SPIN_ACCEL  (MAX_SPIN / 4)
-
-#define MOVING_SPEED SPEED(12)
+#define MOVING_SPEED STEP_SPEED(12)
 #define MISS_OFFSET  FIELD_UNITS(36) /* lands beside the hub */
 #define SHOT_SPEED   (300 * 8 / SIM_STEPS_PER_SECOND) /* field units per step: 300 in/s across the ground */
 #define PASS_X       FIELD_UNITS(80) /* passes land this far from the robot's own wall */
@@ -20,7 +14,7 @@
 
 static box_t robot_box(const robot_t *robot)
 {
-    return drive_box(&robot->body, robot->spec->length * FIELD_UNITS(0.5), robot->spec->width * FIELD_UNITS(0.5));
+    return drive_outline(&robot->body, robot->spec->length, robot->spec->width);
 }
 
 void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
@@ -31,7 +25,7 @@ void sim_reset(sim_t *sim, alliance_t alliance, const robot_spec_t *spec)
 
     sim->robot = (robot_t){
         .spec = spec,
-        .body = { .x = (red ? FIELD_LENGTH - x : x) << 8, .y = (red ? FIELD_WIDTH - y : y) << 8, .heading = red ? 0x8000 : 0 },
+        .body = { .x = field_x(x, alliance) << 8, .y = field_y(y, alliance) << 8, .heading = red ? 0x8000 : 0 },
         .alliance = alliance,
         .fuel = PRELOAD,
     };
@@ -63,7 +57,7 @@ void sim_start(sim_t *sim)
 
 void sim_skip(sim_t *sim)
 {
-    match_step(&sim->match, fuel_random(&sim->fuel, 2));
+    match_step(&sim->match, random_below(&sim->fuel.seed, 2));
 }
 
 static bool on_bump(const robot_t *robot)
@@ -112,13 +106,13 @@ static bool shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
     fuel_t *fuel = &sim->fuel;
     const int out = robot->alliance == ALLIANCE_RED ? -1 : 1;
 
-    if (at_hub && abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED && fuel_random(fuel, 100) >= robot->spec->moving_hits)
+    if (at_hub && abs(robot->body.vx) + abs(robot->body.vy) > MOVING_SPEED && random_below(&fuel->seed, 100) >= robot->spec->moving_hits)
         dy += dy < 0 ? MISS_OFFSET : -MISS_OFFSET; /* short of the hub, on the robot's side */
 
     int distance = distance_to(dx, dy);
     int scatter = distance / 16; /* always inside the hub opening from the alliance zone */
-    dx += fuel_random(fuel, 2 * scatter + 1) - scatter;
-    dy += fuel_random(fuel, 2 * scatter + 1) - scatter;
+    dx += random_below(&fuel->seed, 2 * scatter + 1) - scatter;
+    dy += random_below(&fuel->seed, 2 * scatter + 1) - scatter;
     if (at_hub && dx * out < 8)
         dx = 8 * out; /* from beside the hub, stay on the open side of its net */
 
@@ -133,19 +127,16 @@ static bool shoot(sim_t *sim, robot_t *robot, int dx, int dy, bool at_hub)
 static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
 {
     const robot_spec_t *spec = robot->spec;
-    const int accel = spec->accel * (SPEED(12) / SIM_STEPS_PER_SECOND);
-    int speed = spec->speed * (SPEED(12) / 2) / 5;
+    int speed = drive_speed(spec->speed);
     if (on_bump(robot))
         speed = speed / 5 * 3;
-    if (drive->x && drive->y)
-        speed = speed / 256 * 181; /* same speed on diagonals */
 
-    int spin = drive->turn * MAX_SPIN, dx = 0, dy = 0;
+    int spin = drive_turn(drive, DRIVE_SWERVE) * DRIVE_MAX_SPIN, dx = 0, dy = 0;
     bool aimed = drive->shoot, at_hub = false;
     if (drive->shoot) {
         at_hub = find_target(robot, &dx, &dy);
         if (!spec->turrets) {
-            int auto_spin = aim_spin(robot->body.heading, dx, dy, MAX_SPIN, &aimed);
+            int auto_spin = aim_spin(robot->body.heading, dx, dy, DRIVE_MAX_SPIN, &aimed);
             if (!drive->turn) /* the turn keys always win */
                 spin = auto_spin;
         }
@@ -155,7 +146,7 @@ static void move_robot(sim_t *sim, robot_t *robot, const drive_t *drive)
         if (!shoot(sim, robot, dx, dy, at_hub))
             break;
 
-    drive_move(&robot->body, drive->x * speed, drive->y * speed, spin, accel, SPIN_ACCEL);
+    drive_robot(&robot->body, DRIVE_SWERVE, drive, speed, drive_accel(spec->accel), spin);
 }
 
 uint8_t sim_capacity(const robot_t *robot)
@@ -220,11 +211,6 @@ static void collect_fuel(sim_t *sim, robot_t *robot, box_t box, const body_t *ol
     }
 }
 
-static bool body_moved(const body_t *now, const body_t *old)
-{
-    return now->x != old->x || now->y != old->y || now->heading != old->heading;
-}
-
 bool sim_step(sim_t *sim, const drive_t *drive)
 {
     static const drive_t stop;
@@ -240,11 +226,8 @@ bool sim_step(sim_t *sim, const drive_t *drive)
     const body_t old = robot->body;
     const uint8_t held = robot->fuel;
     move_robot(sim, robot, match_enabled(match) ? drive : &stop);
-    /* A robot that has not moved is already clear of everything. */
     box_t box = robot_box(robot);
-    if (body_moved(&robot->body, &old))
-        drive_collide(&robot->body, &box, sim->solids, solids);
-    const bool moved = body_moved(&robot->body, &old); /* not when it is pressed against a wall */
+    const bool moved = drive_settle(&robot->body, &old, &box, sim->solids, solids);
     collect_fuel(sim, robot, box, &old, moved);
 
     uint8_t scored[2] = { 0, 0 };

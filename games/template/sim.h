@@ -12,8 +12,6 @@
 /* One step of the game. No calculator headers and no drawing.
    The shared code uses everything declared here except `solids`. */
 
-#define SIM_STEPS_PER_SECOND MATCH_STEPS_PER_SECOND
-
 typedef struct {
     const robot_spec_t *spec;
     body_t body;

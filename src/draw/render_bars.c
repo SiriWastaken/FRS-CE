@@ -41,6 +41,11 @@ void bars_draw(bars_t *shown, const view_t *view, const sim_t *sim, uint8_t fps)
         draw_footer(robot->alliance == ALLIANCE_RED ? "Red" : "Blue");
     }
     for (uint8_t a = ALLIANCE_BLUE; a <= ALLIANCE_RED; a++) {
+        if (game_info.teamwork && a != robot->alliance) {
+            if (all)
+                fill(C_BG, a == ALLIANCE_RED ? VIEW_WIDTH - 90 : 0, 0, 90, VIEW_TOP);
+            continue;
+        }
         const bool lit = game_score_lit(sim, a);
         const uint16_t score = match->score[a] | (lit ? 0x8000 : 0);
         if (all || shown->score[a] != score) {

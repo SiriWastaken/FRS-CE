@@ -5,58 +5,42 @@
 
 #include "game.h"
 
-#define APPVAR_NAME = "FRSCESCORES"
-#define FORMAT_VERSION = 1
-
-// NOTE TO SELF: PLEASE, FOR THE LOVE OF GOD, TRY NOT TO USE MALLOC AND FREE
+#define APPVAR_NAME game_info.save /* each game has its own */
+#define FORMAT_VERSION 2 /* raise it whenever score_entry_t changes */
 
 void scores_load(score_entry_t scores[], uint8_t count)
 {
-
-    for(int i = 0; i < ROBOT_COUNT - 1; i++){
-        robots[i].team = scores[i].team;
+    for (uint8_t i = 0; i < count; i++) {
+        strcpy(scores[i].team, robots[i].team);
         scores[i].best = 0;
     }
 
-    uint8_t file = ti_Open(APPVAR_NAME, "r")
-    
-    // dummy check; if there isn't 
-    if(!file) return;
+    uint8_t file = ti_Open(APPVAR_NAME, "r");
+    if (!file)
+        return;
 
-    /*
-      for each i from 0 to count - 1:
-            copy robots[i].team into scores[i].team
-            set scores[i].best to 0
-
-        file = open the AppVar for reading
-        if it didn't open: return
-
-        read 1 byte into version
-        if that read worked and version is right:
-            while reading one saved entry works:
-                match = find_entry(scores, count, saved.team)
-                if match exists:
-                    match's best = saved.best
-
-        close file
-        */
+    uint8_t version;
+    if (ti_Read(&version, sizeof version, 1, file) == 1 && version == FORMAT_VERSION) {
+        score_entry_t saved;
+        while (ti_Read(&saved, sizeof saved, 1, file) == 1) {
+            score_entry_t *match = find_entry(scores, count, saved.team);
+            if (match)
+                match->best = saved.best;
+        }
+    }
+    ti_Close(file);
 }
 
-void scores_save(const score_entry_t scores[], uint8_t count) {
+void scores_save(const score_entry_t scores[], uint8_t count)
+{
+    const uint8_t version = FORMAT_VERSION;
 
-    const uint8_t data[] = {FORMAT_VERSION, (uint8_t)app->best};
+    uint8_t file = ti_Open(APPVAR_NAME, "w");
+    if (!file)
+        return;
 
-    /*
-    scores_save(scores, count):
-    file = open the AppVar for writing
-    if it didn't open: return
-
-    write 1 byte: the version
-    write count entries from scores
-    archive the file
-    close file
-    */
-
-
-
+    ti_Write(&version, sizeof version, 1, file);
+    ti_Write(scores, sizeof scores[0], count, file);
+    ti_SetArchiveStatus(true, file);
+    ti_Close(file);
 }

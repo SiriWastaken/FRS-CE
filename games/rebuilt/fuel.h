@@ -48,9 +48,6 @@ void fuel_clear(fuel_t *fuel);
 /* Lays out the neutral zone, less the 8 preloaded in the robot, and the depots. */
 void fuel_reset(fuel_t *fuel, const box_t *solids);
 
-/* Pseudo-random number in [0, limit). */
-int fuel_random(fuel_t *fuel, int limit);
-
 /* Launches one fuel. Returns false if too many are already moving. */
 bool fuel_launch(fuel_t *fuel, int x, int y, int vx, int vy, uint8_t flight);
 
